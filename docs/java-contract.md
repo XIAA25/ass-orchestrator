@@ -319,6 +319,11 @@ Domain record   ⇄ *DtoMapper    (@Component) ⇄ DTO (@RecordBuilder)
 *Added for this project. The reference project has the "lock the queue row" pattern but no general rule. Here
 it is central: many phones act on the same queue at the same moment.*
 
+- **Queues (implemented):** every transaction that changes queue state calls
+  `QueueEntryCoreRepository.lockAllQueues()` as its **first** database call, including admin changes to
+  an activity ([ADR-007](./decisions/ADR-007-single-queue-lock.md)). Reads that change nothing don't lock.
+  A new queue-changing action that skips the lock, or reads before it, is a BLOCKER.
+
 - The queue (turn offer → playing → finished, skips, timeouts) and the gacha pending-pull / extend
   flow are **state machines**. Centralise their transition rules on the owning domain type or feature
   service. Reject actions that are invalid in the current state. Do not spread ad-hoc status checks

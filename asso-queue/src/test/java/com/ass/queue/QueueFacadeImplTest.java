@@ -3,16 +3,22 @@ package com.ass.queue;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.ass.domain.queue.Activity;
 import com.ass.domain.queue.ActivityBuilder;
+import com.ass.domain.queue.ActivityOverview;
+import com.ass.domain.queue.ActivityOverviewBuilder;
+import com.ass.domain.queue.ActivityQueue;
+import com.ass.domain.queue.ActivityQueueBuilder;
 import com.ass.exceptions.ActivityNameAlreadyTakenException;
 import com.ass.exceptions.ActivityNotFoundException;
 import com.ass.exceptions.InvalidActivityException;
 import com.ass.genericrepositories.ActivityCoreRepository;
+import com.ass.genericrepositories.QueueEntryCoreRepository;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -22,6 +28,7 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -34,6 +41,12 @@ class QueueFacadeImplTest {
     @Mock
     private ActivityCoreRepository activityCoreRepository;
 
+    @Mock
+    private QueueEntryCoreRepository queueEntryCoreRepository;
+
+    @Mock
+    private QueueService queueService;
+
     @InjectMocks
     private QueueFacadeImpl queueFacadeImpl;
 
@@ -41,12 +54,39 @@ class QueueFacadeImplTest {
     private ArgumentCaptor<Activity> savedActivity;
 
     @Test
-    void listsDelegateToTheRepository() {
-        when(activityCoreRepository.findAllEnabled()).thenReturn(List.of(MAIMAI));
+    void listsDelegate() {
+        ActivityOverview overview = ActivityOverviewBuilder.builder()
+                .activity(MAIMAI)
+                .playingCount(1)
+                .build();
+        when(queueService.listEnabledActivities()).thenReturn(List.of(overview));
         when(activityCoreRepository.findAll()).thenReturn(List.of(MAIMAI));
 
-        assertThat(queueFacadeImpl.listEnabledActivities()).containsExactly(MAIMAI);
+        assertThat(queueFacadeImpl.listEnabledActivities()).containsExactly(overview);
         assertThat(queueFacadeImpl.listAllActivities()).containsExactly(MAIMAI);
+    }
+
+    @Test
+    void queueActionsDelegateToTheQueueService() {
+        ActivityQueue queue = ActivityQueueBuilder.builder()
+                .activityId(1L)
+                .playing(List.of())
+                .offered(List.of())
+                .waiting(List.of())
+                .build();
+        when(queueService.getQueue(1L)).thenReturn(queue);
+        when(queueService.join(1L, 5L)).thenReturn(queue);
+        when(queueService.leave(1L, 5L)).thenReturn(queue);
+        when(queueService.accept(1L, 5L)).thenReturn(queue);
+        when(queueService.skip(1L, 5L)).thenReturn(queue);
+        when(queueService.done(1L, 5L)).thenReturn(queue);
+
+        assertThat(queueFacadeImpl.getQueue(1L)).isSameAs(queue);
+        assertThat(queueFacadeImpl.join(1L, 5L)).isSameAs(queue);
+        assertThat(queueFacadeImpl.leave(1L, 5L)).isSameAs(queue);
+        assertThat(queueFacadeImpl.accept(1L, 5L)).isSameAs(queue);
+        assertThat(queueFacadeImpl.skip(1L, 5L)).isSameAs(queue);
+        assertThat(queueFacadeImpl.done(1L, 5L)).isSameAs(queue);
     }
 
     @Test
@@ -125,6 +165,12 @@ class QueueFacadeImplTest {
         Activity updated = queueFacadeImpl.updateActivity(1L, activity(null, " chunithm ", 1, 30, false));
 
         assertThat(updated).usingRecursiveComparison().isEqualTo(activity(1L, "chunithm", 1, 30, false));
+        // The queue lock must come before every read of the transaction (ADR-007).
+        InOrder order = inOrder(queueEntryCoreRepository, activityCoreRepository, queueService);
+        order.verify(queueEntryCoreRepository).lockAllQueues();
+        order.verify(activityCoreRepository).findById(1L);
+        order.verify(activityCoreRepository).save(any(Activity.class));
+        order.verify(queueService).applyActivityChange(updated);
     }
 
     @Test
@@ -147,6 +193,7 @@ class QueueFacadeImplTest {
         assertThatThrownBy(() -> queueFacadeImpl.updateActivity(2L, activity(null, "maimai", 1, 30, true)))
                 .isInstanceOf(ActivityNameAlreadyTakenException.class);
         verify(activityCoreRepository, never()).save(any(Activity.class));
+        verify(queueService, never()).applyActivityChange(any(Activity.class));
     }
 
     @Test

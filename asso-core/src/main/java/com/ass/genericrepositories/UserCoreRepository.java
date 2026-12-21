@@ -1,11 +1,15 @@
 package com.ass.genericrepositories;
 
 import com.ass.domain.user.User;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface UserCoreRepository {
 
     Optional<User> findById(long id);
+
+    List<User> findAllByIds(Collection<Long> ids);
 
     Optional<User> findByUsernameIgnoreCase(String username);
 

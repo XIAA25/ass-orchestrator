@@ -1,6 +1,6 @@
 package com.ass.dtomappers;
 
-import com.ass.domain.queue.Activity;
+import com.ass.domain.queue.ActivityOverview;
 import com.ass.dto.ActivityDto;
 import com.ass.dto.ActivityDtoBuilder;
 import org.springframework.stereotype.Component;
@@ -9,11 +9,12 @@ import org.springframework.stereotype.Component;
 @Component
 public class ActivityDtoMapper {
 
-    public ActivityDto toDto(Activity activity) {
+    public ActivityDto toDto(ActivityOverview activityOverview) {
         return ActivityDtoBuilder.builder()
-                .id(activity.id())
-                .name(activity.name())
-                .capacity(activity.capacity())
+                .id(activityOverview.activity().id())
+                .name(activityOverview.activity().name())
+                .playing(activityOverview.playingCount())
+                .capacity(activityOverview.activity().capacity())
                 .build();
     }
 }

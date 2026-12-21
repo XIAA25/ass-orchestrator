@@ -15,6 +15,11 @@
             <groupId>com.ass</groupId>
             <artifactId>asso-core</artifactId>
         </dependency>
+        <!-- @ConditionalOnProperty, to switch the turn-offer expiry task off in integration tests -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
+        </dependency>
         <dependency>
             <groupId>io.soabase.record-builder</groupId>
             <artifactId>record-builder-core</artifactId>

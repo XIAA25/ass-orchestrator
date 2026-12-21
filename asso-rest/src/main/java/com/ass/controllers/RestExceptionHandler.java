@@ -7,6 +7,7 @@ import com.ass.exceptions.InvalidPasswordException;
 import com.ass.exceptions.InvalidTokenException;
 import com.ass.exceptions.InvalidUsernameException;
 import com.ass.exceptions.NotFoundException;
+import com.ass.exceptions.QueueActionNotAllowedException;
 import com.ass.exceptions.UsernameAlreadyTakenException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -31,8 +32,12 @@ public class RestExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, exception.getMessage());
     }
 
-    @ExceptionHandler({UsernameAlreadyTakenException.class, ActivityNameAlreadyTakenException.class})
-    public ProblemDetail handleAlreadyTaken(RuntimeException exception) {
+    @ExceptionHandler({
+        UsernameAlreadyTakenException.class,
+        ActivityNameAlreadyTakenException.class,
+        QueueActionNotAllowedException.class
+    })
+    public ProblemDetail handleConflict(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }
 

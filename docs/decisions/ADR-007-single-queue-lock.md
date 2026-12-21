@@ -69,3 +69,6 @@
   shifts every timer with bulk updates under the same lock.
 - Admin queue actions (kick, add, set-playing) take the lock too. Without it, an admin kick racing the
   player's own done ended the same play twice.
+- **Sessions use the same lock** (step 3a, 2026-12-21). Ending a session kicks everyone and empties every
+  queue in one transaction. Without the lock, 9 joins committed after the session had ended, and plays
+  racing the end were recorded twice (once by `done`, once by the end).

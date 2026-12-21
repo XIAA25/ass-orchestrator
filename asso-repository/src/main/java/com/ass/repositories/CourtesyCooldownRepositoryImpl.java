@@ -38,4 +38,9 @@ public class CourtesyCooldownRepositoryImpl implements CourtesyCooldownCoreRepos
     public void shiftAll(Duration duration) {
         courtesyCooldownRepository.shiftAllBySeconds(duration.toNanos() / 1e9);
     }
+
+    @Override
+    public void deleteAll() {
+        courtesyCooldownRepository.deleteAllInBatch();
+    }
 }

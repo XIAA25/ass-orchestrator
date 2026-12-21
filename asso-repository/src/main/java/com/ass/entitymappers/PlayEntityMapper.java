@@ -10,6 +10,7 @@ public class PlayEntityMapper {
 
     public PlayEntity toEntity(Play play) {
         return PlayEntity.builder()
+                .sessionId(play.sessionId())
                 .activityId(play.activityId())
                 .userId(play.userId())
                 .startedAt(play.startedAt())

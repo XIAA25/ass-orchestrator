@@ -13,12 +13,18 @@ import com.ass.facades.QueueFacade;
 import com.ass.queue.QueueService;
 import jakarta.servlet.http.Cookie;
 import java.time.Duration;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
 class QueuePauseIntegrationTest extends AbstractIntegrationTest {
+
+    @BeforeEach
+    void startTheSession() {
+        startSession();
+    }
 
     private static final String PAUSED = "The queues are paused";
 

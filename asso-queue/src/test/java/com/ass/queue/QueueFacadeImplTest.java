@@ -14,8 +14,12 @@ import com.ass.domain.queue.ActivityOverview;
 import com.ass.domain.queue.ActivityOverviewBuilder;
 import com.ass.domain.queue.ActivityQueue;
 import com.ass.domain.queue.ActivityQueueBuilder;
+import com.ass.domain.queue.ArcadeSession;
+import com.ass.domain.queue.ArcadeSessionBuilder;
 import com.ass.domain.queue.QueueStatus;
 import com.ass.domain.queue.QueueStatusBuilder;
+import com.ass.domain.queue.SessionSummary;
+import com.ass.domain.queue.SessionSummaryBuilder;
 import com.ass.exceptions.ActivityNameAlreadyTakenException;
 import com.ass.exceptions.ActivityNotFoundException;
 import com.ass.exceptions.InvalidActivityException;
@@ -44,6 +48,9 @@ class QueueFacadeImplTest {
 
     @Mock
     private QueueService queueService;
+
+    @Mock
+    private SessionHistoryService sessionHistoryService;
 
     @InjectMocks
     private QueueFacadeImpl queueFacadeImpl;
@@ -189,7 +196,7 @@ class QueueFacadeImplTest {
         assertThat(updated).usingRecursiveComparison().isEqualTo(activity(1L, "chunithm", 1, 30, false));
         // The queue lock must come before every read of the transaction (ADR-007).
         InOrder order = inOrder(activityCoreRepository, queueService);
-        order.verify(queueService).lockQueuesWhileRunning();
+        order.verify(queueService).lockQueuesWhileNotPaused();
         order.verify(activityCoreRepository).findById(1L);
         order.verify(activityCoreRepository).save(any(Activity.class));
         order.verify(queueService).applyActivityChange(updated);
@@ -224,6 +231,26 @@ class QueueFacadeImplTest {
 
         assertThatThrownBy(() -> queueFacadeImpl.updateActivity(9L, activity(null, "maimai", 2, 60, true)))
                 .isInstanceOf(ActivityNotFoundException.class);
+    }
+
+    @Test
+    void sessionActionsDelegate() {
+        ArcadeSession session = ArcadeSessionBuilder.builder().id(3L).build();
+        SessionSummary summary = SessionSummaryBuilder.builder()
+                .session(session)
+                .totals(List.of())
+                .build();
+        when(queueService.startSession()).thenReturn(session);
+        when(queueService.endSession()).thenReturn(session);
+        when(sessionHistoryService.listSessions()).thenReturn(List.of(session));
+        when(sessionHistoryService.getSessionSummary(3L)).thenReturn(summary);
+        when(sessionHistoryService.getCurrentSessionSummary()).thenReturn(summary);
+
+        assertThat(queueFacadeImpl.startSession()).isSameAs(session);
+        assertThat(queueFacadeImpl.endSession()).isSameAs(session);
+        assertThat(queueFacadeImpl.listSessions()).containsExactly(session);
+        assertThat(queueFacadeImpl.getSessionSummary(3L)).isSameAs(summary);
+        assertThat(queueFacadeImpl.getCurrentSessionSummary()).isSameAs(summary);
     }
 
     private static Activity activity(Long id, String name, int capacity, int minimumCycleSeconds, boolean enabled) {

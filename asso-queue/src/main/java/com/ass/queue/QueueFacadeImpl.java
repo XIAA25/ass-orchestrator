@@ -4,7 +4,9 @@ import com.ass.domain.queue.Activity;
 import com.ass.domain.queue.ActivityBuilder;
 import com.ass.domain.queue.ActivityOverview;
 import com.ass.domain.queue.ActivityQueue;
+import com.ass.domain.queue.ArcadeSession;
 import com.ass.domain.queue.QueueStatus;
+import com.ass.domain.queue.SessionSummary;
 import com.ass.exceptions.ActivityNameAlreadyTakenException;
 import com.ass.exceptions.ActivityNotFoundException;
 import com.ass.exceptions.InvalidActivityException;
@@ -28,6 +30,9 @@ public class QueueFacadeImpl implements QueueFacade {
 
     @Autowired
     private QueueService queueService;
+
+    @Autowired
+    private SessionHistoryService sessionHistoryService;
 
     @Override
     public List<ActivityOverview> listEnabledActivities() {
@@ -58,11 +63,11 @@ public class QueueFacadeImpl implements QueueFacade {
 
     // One transaction: the change and its effect on the queues commit together. The queue lock comes
     // first, before any read, because switching off or resizing an activity changes queue state (ADR-007).
-    // Like every queue change, an activity edit is refused while the queues are paused.
+    // An activity edit is refused while the queues are paused, but needs no running session.
     @Override
     @Transactional
     public Activity updateActivity(long id, Activity activity) {
-        queueService.lockQueuesWhileRunning();
+        queueService.lockQueuesWhileNotPaused();
         getActivity(id);
         String name = validate(activity);
         rejectNameTakenByAnotherActivity(name, id);
@@ -163,5 +168,30 @@ public class QueueFacadeImpl implements QueueFacade {
         if (takenByAnotherActivity) {
             throw new ActivityNameAlreadyTakenException(name);
         }
+    }
+
+    @Override
+    public ArcadeSession startSession() {
+        return queueService.startSession();
+    }
+
+    @Override
+    public ArcadeSession endSession() {
+        return queueService.endSession();
+    }
+
+    @Override
+    public List<ArcadeSession> listSessions() {
+        return sessionHistoryService.listSessions();
+    }
+
+    @Override
+    public SessionSummary getSessionSummary(long sessionId) {
+        return sessionHistoryService.getSessionSummary(sessionId);
+    }
+
+    @Override
+    public SessionSummary getCurrentSessionSummary() {
+        return sessionHistoryService.getCurrentSessionSummary();
     }
 }

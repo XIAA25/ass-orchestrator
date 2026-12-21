@@ -23,6 +23,10 @@ import lombok.Setter;
 @Builder
 public class PlayEntity extends BaseEntity {
 
+    // Null only for plays recorded before sessions existed.
+    @Column(name = "session_id")
+    private Long sessionId;
+
     @Column(name = "activity_id", nullable = false)
     private long activityId;
 

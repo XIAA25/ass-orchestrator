@@ -3,7 +3,9 @@ package com.ass.facades;
 import com.ass.domain.queue.Activity;
 import com.ass.domain.queue.ActivityOverview;
 import com.ass.domain.queue.ActivityQueue;
+import com.ass.domain.queue.ArcadeSession;
 import com.ass.domain.queue.QueueStatus;
+import com.ass.domain.queue.SessionSummary;
 import java.util.List;
 
 /**
@@ -68,4 +70,24 @@ public interface QueueFacade {
      * A play on another activity ends as a switch.
      */
     ActivityQueue setPlaying(long activityId, long userId);
+
+    /**
+     * Admin: starts a session. Queue actions only work while a session runs. Refused while one already runs.
+     */
+    ArcadeSession startSession();
+
+    /**
+     * Admin: ends the running session and resets the queues for next time: every play ends (recorded as
+     * {@code SESSION_ENDED}, counted if it reached the minimum cycle time), every queue is emptied, cooldowns
+     * and a pause are cleared.
+     */
+    ArcadeSession endSession();
+
+    /** Every session, newest first. */
+    List<ArcadeSession> listSessions();
+
+    SessionSummary getSessionSummary(long sessionId);
+
+    /** The running session's totals so far. */
+    SessionSummary getCurrentSessionSummary();
 }

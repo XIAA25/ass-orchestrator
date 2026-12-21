@@ -323,9 +323,11 @@ it is central: many phones act on the same queue at the same moment.*
   `QueueEntryCoreRepository.lockAllQueues()` as its **first** database call, including admin changes to
   an activity ([ADR-007](./decisions/ADR-007-single-queue-lock.md)). Reads that change nothing don't lock.
   A new queue-changing action that skips the lock, or reads before it, is a BLOCKER.
-- **Pause (implemented):** every queue-changing action starts with `QueueService.lockQueuesWhileRunning()`,
-  which takes the lock and then refuses while the queues are paused. Only pause, resume and the expiry
-  of turn offers take the lock without that refusal (expiry simply does nothing while paused).
+- **Pause and sessions (implemented):** every queue action starts with
+  `QueueService.lockQueuesWhileRunning()`, which takes the lock and then refuses unless a session runs and
+  the queues are not paused. Activity edits use `lockQueuesWhileNotPaused()` (no session needed). Pause,
+  resume, session start and end take the lock without those refusals; the expiry of turn offers does
+  nothing while paused or without a session.
 - **Timers that must not run while paused** (play starts, offer deadlines, cooldown ends) are stored as
   instants. `resume()` shifts all of them by the pause duration. A new timer must be added to that shift.
 

@@ -5,6 +5,8 @@ import com.ass.domain.queue.ActivityOverview;
 import com.ass.domain.queue.ActivityOverviewBuilder;
 import com.ass.domain.queue.ActivityQueue;
 import com.ass.domain.queue.ActivityQueueBuilder;
+import com.ass.domain.queue.ArcadeSession;
+import com.ass.domain.queue.ArcadeSessionBuilder;
 import com.ass.domain.queue.Play;
 import com.ass.domain.queue.PlayBuilder;
 import com.ass.domain.queue.PlayEndReason;
@@ -20,6 +22,7 @@ import com.ass.exceptions.ActivityNotFoundException;
 import com.ass.exceptions.QueueActionNotAllowedException;
 import com.ass.exceptions.UserNotFoundException;
 import com.ass.genericrepositories.ActivityCoreRepository;
+import com.ass.genericrepositories.ArcadeSessionCoreRepository;
 import com.ass.genericrepositories.CourtesyCooldownCoreRepository;
 import com.ass.genericrepositories.PlayCoreRepository;
 import com.ass.genericrepositories.QueueEntryCoreRepository;
@@ -44,8 +47,9 @@ import org.springframework.transaction.annotation.Transactional;
  * Queue actions. Every method that changes queue state is one transaction whose first database call is
  * {@link QueueEntryCoreRepository#lockAllQueues()}: all queue changes run one after another, and each one
  * reads state that the previous one fully committed (ADR-007). Right after the lock, every queue action
- * refuses to run while the queues are paused ({@link #lockQueuesWhileRunning()}); only pause, resume and
- * the expiry of turn offers take the lock without that check. The rules themselves live in {@link QueueRules}.
+ * refuses to run unless a session runs and the queues are not paused ({@link #lockQueuesWhileRunning()});
+ * activity edits only check the pause ({@link #lockQueuesWhileNotPaused()}); pause, resume, session start
+ * and end, and the expiry of turn offers take the lock without those checks. The rules themselves live in {@link QueueRules}.
  */
 @Service
 public class QueueService {
@@ -61,6 +65,9 @@ public class QueueService {
 
     @Autowired
     private QueueStateCoreRepository queueStateCoreRepository;
+
+    @Autowired
+    private ArcadeSessionCoreRepository arcadeSessionCoreRepository;
 
     @Autowired
     private CourtesyCooldownCoreRepository courtesyCooldownCoreRepository;
@@ -107,11 +114,24 @@ public class QueueService {
     }
 
     /**
-     * The first call of every transaction that changes queue state, except pause, resume and expiry: takes
-     * the queue lock, then refuses to go on while the queues are paused.
+     * The first call of every queue action (players' and admins'): takes the queue lock, then refuses to go
+     * on unless a session runs and the queues are not paused. No session running works like a pause.
      */
     @Transactional
     public void lockQueuesWhileRunning() {
+        lockQueuesWhileNotPaused();
+        if (arcadeSessionCoreRepository.findRunning().isEmpty()) {
+            throw new QueueActionNotAllowedException("No session is running");
+        }
+    }
+
+    /**
+     * The first call of an activity edit: takes the queue lock, then refuses while the queues are paused.
+     * No session is needed, so the admin can prepare activities before the evening (the queues are then
+     * empty, so the edit changes no queue).
+     */
+    @Transactional
+    public void lockQueuesWhileNotPaused() {
         queueEntryCoreRepository.lockAllQueues();
         if (queueStateCoreRepository.findPausedSince().isPresent()) {
             throw new QueueActionNotAllowedException("The queues are paused");
@@ -168,16 +188,16 @@ public class QueueService {
         }
         // Accepting while playing elsewhere switches activity: that play ends here, in the same transaction,
         // so a player never plays on two activities. Leaving it counts as leaving it for the cooldown.
-        boolean switched = endPlayElsewhere(userId, activityId, now, true);
+        endPlayElsewhere(userId, activityId, now, true);
         queueEntryCoreRepository.saveAll(List.of(QueueEntryBuilder.builder(entry)
                 .status(QueueEntryStatus.PLAYING)
                 .playStartedAt(now)
                 .offerExpiresAt(null)
                 .skipCount(0)
                 .build()));
-        if (switched) {
-            offerFreeSeats(); // the seat freed on the previous activity
-        }
+        // Always re-offer: the player no longer holds an offer, so they can now be offered a free seat they
+        // were passed over for elsewhere (playing elsewhere allows that), and a switch freed a seat.
+        offerFreeSeats();
         return view(activityId);
     }
 
@@ -207,7 +227,7 @@ public class QueueService {
         }
         Instant now = clock.instant();
         startCooldownIfNobodyWaits(userId, activityId, activityEntries, now);
-        playCoreRepository.saveAll(List.of(endPlay(entry, activity, PlayEndReason.DONE, now)));
+        playCoreRepository.saveAll(List.of(endPlay(entry, activity, PlayEndReason.DONE, now, runningSessionId())));
         queueEntryCoreRepository.deleteAll(List.of(entry));
         offerFreeSeats();
         return view(activityId);
@@ -217,12 +237,13 @@ public class QueueService {
      * Handles the turn offer that expired first, exactly like a skip. One expiry per transaction keeps it
      * identical to a player's own skip. Does nothing while the queues are paused: deadlines stand still.
      *
-     * @return false when no offer has expired, or the queues are paused
+     * @return false when no offer has expired, the queues are paused, or no session runs
      */
     @Transactional
     public boolean expireNextTurnOffer() {
         queueEntryCoreRepository.lockAllQueues();
-        if (queueStateCoreRepository.findPausedSince().isPresent()) {
+        if (queueStateCoreRepository.findPausedSince().isPresent()
+                || arcadeSessionCoreRepository.findRunning().isEmpty()) {
             return false;
         }
         Optional<QueueEntry> expiredOffer = queueEntryCoreRepository.findFirstExpiredOffer(clock.instant());
@@ -238,11 +259,59 @@ public class QueueService {
      */
     @Transactional
     public void applyActivityChange(Activity activity) {
-        lockQueuesWhileRunning();
+        lockQueuesWhileNotPaused();
         if (!activity.enabled()) {
             closeQueue(activity);
         }
         offerFreeSeats();
+    }
+
+    /** Admin: starts a session. Queue actions only work while a session runs. */
+    @Transactional
+    public ArcadeSession startSession() {
+        queueEntryCoreRepository.lockAllQueues();
+        if (arcadeSessionCoreRepository.findRunning().isPresent()) {
+            throw new QueueActionNotAllowedException("A session is already running");
+        }
+        return arcadeSessionCoreRepository.save(
+                ArcadeSessionBuilder.builder().startedAt(clock.instant()).build());
+    }
+
+    /**
+     * Admin: ends the running session and resets every queue for next time. Every play ends (recorded as
+     * SESSION_ENDED, counted if it reached the minimum cycle time); waiting players and offer holders are
+     * removed; cooldowns and a pause are cleared. Allowed while paused: then a play's time counts only up
+     * to the pause, since its timer was standing still.
+     */
+    @Transactional
+    public ArcadeSession endSession() {
+        queueEntryCoreRepository.lockAllQueues();
+        ArcadeSession session = arcadeSessionCoreRepository
+                .findRunning()
+                .orElseThrow(() -> new QueueActionNotAllowedException("No session is running"));
+        Instant now = clock.instant();
+        Instant timersStoppedAt = queueStateCoreRepository.findPausedSince().orElse(now);
+        Map<Long, Activity> activities =
+                activityCoreRepository.findAll().stream().collect(Collectors.toMap(Activity::id, Function.identity()));
+        List<QueueEntry> entries = queueEntryCoreRepository.findAll();
+        List<Play> plays = new ArrayList<>();
+        for (QueueEntry entry : entries) {
+            if (entry.status() == QueueEntryStatus.PLAYING) {
+                plays.add(endPlay(
+                        entry,
+                        activities.get(entry.activityId()),
+                        PlayEndReason.SESSION_ENDED,
+                        now,
+                        timersStoppedAt,
+                        session.id()));
+            }
+        }
+        playCoreRepository.saveAll(plays);
+        queueEntryCoreRepository.deleteAll(entries);
+        courtesyCooldownCoreRepository.deleteAll();
+        queueStateCoreRepository.setPausedSince(null);
+        return arcadeSessionCoreRepository.save(
+                ArcadeSessionBuilder.builder(session).endedAt(now).build());
     }
 
     /** Pauses every queue from now. Pausing while paused keeps the original pause time. */
@@ -284,7 +353,8 @@ public class QueueService {
                 .findByActivityIdAndUserId(activityId, userId)
                 .orElseThrow(() -> new QueueActionNotAllowedException("That player is not in this queue"));
         if (entry.status() == QueueEntryStatus.PLAYING) {
-            playCoreRepository.saveAll(List.of(endPlay(entry, activity, PlayEndReason.KICKED, clock.instant())));
+            playCoreRepository.saveAll(
+                    List.of(endPlay(entry, activity, PlayEndReason.KICKED, clock.instant(), runningSessionId())));
         }
         queueEntryCoreRepository.deleteAll(List.of(entry));
         offerFreeSeats();
@@ -360,9 +430,8 @@ public class QueueService {
      *
      * @param courtesyCooldown whether leaving that activity can start a courtesy cooldown (a player's own
      *     switch can; an admin's decision cannot)
-     * @return whether a play was ended
      */
-    private boolean endPlayElsewhere(long userId, long activityId, Instant now, boolean courtesyCooldown) {
+    private void endPlayElsewhere(long userId, long activityId, Instant now, boolean courtesyCooldown) {
         List<QueueEntry> allEntries = queueEntryCoreRepository.findAll();
         Optional<QueueEntry> playingElsewhere = allEntries.stream()
                 .filter(entry -> entry.userId() == userId
@@ -370,7 +439,7 @@ public class QueueService {
                         && entry.status() == QueueEntryStatus.PLAYING)
                 .findFirst();
         if (playingElsewhere.isEmpty()) {
-            return false;
+            return;
         }
         QueueEntry previous = playingElsewhere.orElseThrow();
         Activity previousActivity = activityCoreRepository
@@ -380,9 +449,9 @@ public class QueueService {
             startCooldownIfNobodyWaits(
                     userId, previous.activityId(), QueueRules.entriesOf(previous.activityId(), allEntries), now);
         }
-        playCoreRepository.saveAll(List.of(endPlay(previous, previousActivity, PlayEndReason.SWITCHED_ACTIVITY, now)));
+        playCoreRepository.saveAll(
+                List.of(endPlay(previous, previousActivity, PlayEndReason.SWITCHED_ACTIVITY, now, runningSessionId())));
         queueEntryCoreRepository.deleteAll(List.of(previous));
-        return true;
     }
 
     // A player leaving an activity nobody is waiting for gets a courtesy cooldown on it (as in v2 and v3).
@@ -395,11 +464,12 @@ public class QueueService {
 
     private void closeQueue(Activity activity) {
         Instant now = clock.instant();
+        Long sessionId = runningSessionId();
         List<QueueEntry> entries = queueEntryCoreRepository.findByActivityId(activity.id());
         List<Play> plays = new ArrayList<>();
         for (QueueEntry entry : entries) {
             if (entry.status() == QueueEntryStatus.PLAYING) {
-                plays.add(endPlay(entry, activity, PlayEndReason.ACTIVITY_SWITCHED_OFF, now));
+                plays.add(endPlay(entry, activity, PlayEndReason.ACTIVITY_SWITCHED_OFF, now, sessionId));
             }
         }
         playCoreRepository.saveAll(plays);
@@ -432,10 +502,26 @@ public class QueueService {
         }
     }
 
+    private static Play endPlay(
+            QueueEntry entry, Activity activity, PlayEndReason endReason, Instant now, Long sessionId) {
+        return endPlay(entry, activity, endReason, now, now, sessionId);
+    }
+
     // The minimum cycle time is read when the play ends: an admin change during the play applies to it.
-    private static Play endPlay(QueueEntry entry, Activity activity, PlayEndReason endReason, Instant now) {
-        long playedSeconds = Duration.between(entry.playStartedAt(), now).toSeconds();
+    // The play's time runs until timersStoppedAt: the pause time if the queues are paused, otherwise now.
+    // A play belongs to the running session: queue actions only happen during one, and ending it empties
+    // the queues, so a play always starts and ends in the same session.
+    private static Play endPlay(
+            QueueEntry entry,
+            Activity activity,
+            PlayEndReason endReason,
+            Instant now,
+            Instant timersStoppedAt,
+            Long sessionId) {
+        long playedSeconds =
+                Duration.between(entry.playStartedAt(), timersStoppedAt).toSeconds();
         return PlayBuilder.builder()
+                .sessionId(sessionId)
                 .activityId(entry.activityId())
                 .userId(entry.userId())
                 .startedAt(entry.playStartedAt())
@@ -444,6 +530,10 @@ public class QueueService {
                 .counted(QueueRules.countsAsCycle(playedSeconds, activity.minimumCycleSeconds()))
                 .endReason(endReason)
                 .build();
+    }
+
+    private Long runningSessionId() {
+        return arcadeSessionCoreRepository.findRunning().map(ArcadeSession::id).orElse(null);
     }
 
     // To players, an activity that is off does not exist.

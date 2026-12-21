@@ -23,6 +23,7 @@ class PlayEntityMapperTest {
         Instant ended = Instant.parse("2026-12-21T20:05:00Z");
 
         assertThat(playEntityMapper.toEntity(PlayBuilder.builder()
+                        .sessionId(9L)
                         .activityId(1L)
                         .userId(100L)
                         .startedAt(started)
@@ -33,6 +34,7 @@ class PlayEntityMapperTest {
                         .build()))
                 .usingRecursiveComparison()
                 .isEqualTo(PlayEntity.builder()
+                        .sessionId(9L)
                         .activityId(1L)
                         .userId(100L)
                         .startedAt(started)

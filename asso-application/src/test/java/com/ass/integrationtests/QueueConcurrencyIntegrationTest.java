@@ -17,6 +17,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -25,6 +26,11 @@ import org.springframework.beans.factory.annotation.Autowired;
  * change runs under the single queue lock (ADR-007).
  */
 class QueueConcurrencyIntegrationTest extends AbstractIntegrationTest {
+
+    @BeforeEach
+    void startTheSession() {
+        startSession();
+    }
 
     @Autowired
     private QueueFacade queueFacade;
@@ -188,6 +194,66 @@ class QueueConcurrencyIntegrationTest extends AbstractIntegrationTest {
                     .isEqualTo(1);
             assertThat(count("SELECT count(*) FROM queue_entry WHERE activity_id = " + maimai))
                     .isZero();
+        }
+    }
+
+    @Test
+    void noQueueChangeCommitsAfterTheSessionHasEnded() throws Exception {
+        for (int round = 0; round < 5; round++) {
+            long activityId = activity("end-race" + round, 1);
+            List<Callable<Object>> tasks = new ArrayList<>();
+            for (int index = 0; index < 12; index++) {
+                long player = user("end-race" + round + "-" + index);
+                tasks.add(() -> queueFacade.join(activityId, player));
+            }
+            tasks.add(() -> queueFacade.endSession());
+
+            List<Throwable> failures = runAtOnce(tasks);
+
+            assertThat(failures)
+                    .filteredOn(failure -> failure != null)
+                    .allSatisfy(failure -> assertThat(failure)
+                            .isInstanceOf(QueueActionNotAllowedException.class)
+                            .hasMessage("No session is running"));
+            // Joins committed before the end were kicked by it; none may slip in after it.
+            assertThat(count("SELECT count(*) FROM queue_entry")).isZero();
+            queueFacade.startSession();
+        }
+    }
+
+    @Test
+    void endingTheSessionRacingDonesRecordsEachPlayExactlyOnce() throws Exception {
+        for (int round = 0; round < 5; round++) {
+            List<Long> activities = new ArrayList<>();
+            List<Long> players = new ArrayList<>();
+            for (int index = 0; index < 4; index++) {
+                long activityId = activity("done-race" + round + "-" + index, 1);
+                long player = user("done-race" + round + "-" + index);
+                queueFacade.join(activityId, player);
+                queueFacade.accept(activityId, player);
+                activities.add(activityId);
+                players.add(player);
+            }
+            List<Callable<Object>> tasks = new ArrayList<>();
+            for (int index = 0; index < 4; index++) {
+                long activityId = activities.get(index);
+                long player = players.get(index);
+                tasks.add(() -> queueFacade.done(activityId, player));
+            }
+            tasks.add(() -> queueFacade.endSession());
+
+            List<Throwable> failures = runAtOnce(tasks);
+
+            assertThat(failures)
+                    .filteredOn(failure -> failure != null)
+                    .allSatisfy(failure -> assertThat(failure).isInstanceOf(QueueActionNotAllowedException.class));
+            for (long activityId : activities) {
+                assertThat(count("SELECT count(*) FROM queue_play WHERE activity_id = " + activityId))
+                        .as("plays recorded on activity %d", activityId)
+                        .isEqualTo(1);
+            }
+            assertThat(count("SELECT count(*) FROM queue_entry")).isZero();
+            queueFacade.startSession();
         }
     }
 

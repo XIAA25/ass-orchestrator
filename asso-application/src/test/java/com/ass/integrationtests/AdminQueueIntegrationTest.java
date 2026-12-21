@@ -20,6 +20,11 @@ import org.springframework.test.web.servlet.ResultActions;
 
 class AdminQueueIntegrationTest extends AbstractIntegrationTest {
 
+    @BeforeEach
+    void startTheSession() {
+        startSession();
+    }
+
     @Autowired
     private QueueFacade queueFacade;
 

@@ -9,12 +9,18 @@ import com.ass.domain.queue.ActivityBuilder;
 import com.ass.facades.QueueFacade;
 import jakarta.servlet.http.Cookie;
 import java.time.Duration;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.ResultActions;
 
 class CourtesyCooldownIntegrationTest extends AbstractIntegrationTest {
+
+    @BeforeEach
+    void startTheSession() {
+        startSession();
+    }
 
     @Autowired
     private QueueFacade queueFacade;

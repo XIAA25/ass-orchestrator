@@ -100,7 +100,7 @@ public class QueueService {
 
     // Fair queue: a player joining more than this many cycles behind the activity's pace has the rest forgiven,
     // so a catch-up gives at most this many extra turns. Becomes an admin setting when settings exist.
-    @Value("${ass.queue.max-catch-up-cycles:2}")
+    @Value("${ass.queue.max-catch-up-cycles:1}")
     private int maxCatchUpCycles;
 
     @Transactional(readOnly = true)

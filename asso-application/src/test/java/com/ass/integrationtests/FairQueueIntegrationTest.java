@@ -22,7 +22,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 /**
  * The fair queue through the API: placement on join (fewest cycles first, ties first-in first-out), forgiven
- * cycles for players far behind the activity's pace (the highest count reached this session; maximum catch-up 2,
+ * cycles for players far behind the activity's pace (the highest count reached this session; maximum catch-up 1,
  * the default), catch-up counters and the admin priority.
  * Activities have one seat and no minimum cycle time, so every play counts.
  */
@@ -57,12 +57,12 @@ class FairQueueIntegrationTest extends AbstractIntegrationTest {
         act(c, maimai, "leave").andExpect(status().isOk());
         playTurns(maimai, playing, 6);
 
-        // C has 3 cycles, the others 5: only 2 behind, so nothing is forgiven, and C goes in front.
+        // C has 3 cycles, the pace is 5: C is counted as 4 (1 forgiven) and goes in front.
         act(c, maimai, "join")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.waiting[*].username", contains("cid", "bob", "dan")))
                 .andExpect(jsonPath("$.waiting[0].cycles").value(3))
-                .andExpect(jsonPath("$.waiting[0].forgivenCycles").value(0))
+                .andExpect(jsonPath("$.waiting[0].forgivenCycles").value(1))
                 .andExpect(jsonPath("$.waiting[0].catchUps").value(1))
                 .andExpect(jsonPath("$.waiting[1].cycles").value(5))
                 .andExpect(jsonPath("$.waiting[1].catchUps").value(0))
@@ -73,12 +73,13 @@ class FairQueueIntegrationTest extends AbstractIntegrationTest {
         act(a, maimai, "join") // 6 cycles: behind B and D, who have 5
                 .andExpect(jsonPath("$.waiting[*].username", contains("bob", "dan", "ann")));
         act(c, maimai, "done").andExpect(status().isOk()); // the seat goes to B
-        // C has 4: still behind D (5), so C goes in front of D again. B already holds the seat.
+        // C counts 4 + 1 = 5: level with D, so behind D, but still in front of A (6). B already holds the seat.
         act(c, maimai, "join")
                 .andExpect(jsonPath("$.offered[*].username", contains("bob")))
-                .andExpect(jsonPath("$.waiting[*].username", contains("cid", "dan", "ann")))
-                .andExpect(jsonPath("$.waiting[0].cycles").value(4))
-                .andExpect(jsonPath("$.waiting[0].catchUps").value(2));
+                .andExpect(jsonPath("$.waiting[*].username", contains("dan", "cid", "ann")))
+                .andExpect(jsonPath("$.waiting[1].cycles").value(4))
+                .andExpect(jsonPath("$.waiting[1].forgivenCycles").value(1))
+                .andExpect(jsonPath("$.waiting[1].catchUps").value(2));
     }
 
     @Test
@@ -90,22 +91,22 @@ class FairQueueIntegrationTest extends AbstractIntegrationTest {
         startPlaying(a, maimai);
         act(b, maimai, "join").andExpect(status().isOk());
         playTurns(maimai, a, 10); // 5 cycles each; A is on the seat again
-        // Nora has 0, the pace is 5: she is counted as 3 (5 - 2), so 3 cycles are forgiven.
+        // Nora has 0, the pace is 5: she is counted as 4 (5 - 1), so 4 cycles are forgiven.
         act(nora, maimai, "join")
                 .andExpect(jsonPath("$.waiting[*].username", contains("nora", "bob")))
                 .andExpect(jsonPath("$.waiting[0].cycles").value(0))
-                .andExpect(jsonPath("$.waiting[0].forgivenCycles").value(3))
+                .andExpect(jsonPath("$.waiting[0].forgivenCycles").value(4))
                 .andExpect(jsonPath("$.waiting[0].catchUps").value(1));
 
         act(a, maimai, "done").andExpect(status().isOk());
         act(nora, maimai, "accept").andExpect(status().isOk());
         act(a, maimai, "join").andExpect(status().isOk()); // 6 cycles, behind B
         act(nora, maimai, "done").andExpect(status().isOk()); // the seat goes to B
-        // Nora counts 1 + 3 = 4: within 2 of the pace (A, 6), so nothing more is forgiven; still in front of A.
+        // Nora counts 1 + 4 = 5: within 1 of the pace (A, 6), so nothing more is forgiven; still in front of A.
         act(nora, maimai, "join")
                 .andExpect(jsonPath("$.waiting[*].username", contains("nora", "ann")))
                 .andExpect(jsonPath("$.waiting[0].cycles").value(1))
-                .andExpect(jsonPath("$.waiting[0].forgivenCycles").value(3))
+                .andExpect(jsonPath("$.waiting[0].forgivenCycles").value(4))
                 .andExpect(jsonPath("$.waiting[0].catchUps").value(2));
     }
 
@@ -121,7 +122,7 @@ class FairQueueIntegrationTest extends AbstractIntegrationTest {
 
         admin(maimai, "add", nora)
                 .andExpect(jsonPath("$.waiting[*].username", contains("nora", "bob")))
-                .andExpect(jsonPath("$.waiting[0].forgivenCycles").value(3))
+                .andExpect(jsonPath("$.waiting[0].forgivenCycles").value(4))
                 .andExpect(jsonPath("$.waiting[0].catchUps").value(1));
     }
 
@@ -139,7 +140,7 @@ class FairQueueIntegrationTest extends AbstractIntegrationTest {
         // Both are compared with the pace (5): forgiven alike, in their order of arrival.
         act(second, maimai, "join")
                 .andExpect(jsonPath("$.waiting[*].username", contains("first", "second", "bob")))
-                .andExpect(jsonPath("$.waiting[*].forgivenCycles", contains(3, 3, 0)));
+                .andExpect(jsonPath("$.waiting[*].forgivenCycles", contains(4, 4, 0)));
     }
 
     @Test
@@ -158,23 +159,23 @@ class FairQueueIntegrationTest extends AbstractIntegrationTest {
         // Ann and Bob have left. Cid and Dan arrive: measured against the pace (5), not against each other.
         act(cid, maimai, "join")
                 .andExpect(jsonPath("$.offered[*].username", contains("cid")))
-                .andExpect(jsonPath("$.offered[0].forgivenCycles").value(3));
+                .andExpect(jsonPath("$.offered[0].forgivenCycles").value(4));
         act(cid, maimai, "accept").andExpect(status().isOk());
         act(dan, maimai, "join")
                 .andExpect(jsonPath("$.waiting[*].username", contains("dan")))
-                .andExpect(jsonPath("$.waiting[0].forgivenCycles").value(3));
-        // Cid and Dan take turns: 4 plays for Cid (count 7), 3 for Dan (count 6), and Dan is on the seat.
+                .andExpect(jsonPath("$.waiting[0].forgivenCycles").value(4));
+        // Cid and Dan take turns: 4 plays for Cid (count 8), 3 for Dan (count 7), and Dan is on the seat.
         playTurns(maimai, cid, 7);
 
-        // Ann comes back with 5: behind the pace (7), so she goes in front of Cid. Nothing forgiven: only 2 behind.
+        // Ann comes back with 5, 3 behind the pace (Cid, 8): counted as 7 (2 forgiven), in front of Cid.
         act(ann, maimai, "join")
                 .andExpect(jsonPath("$.playing[*].username", contains("dan")))
                 .andExpect(jsonPath("$.waiting[*].username", contains("ann", "cid")))
                 .andExpect(jsonPath("$.waiting[0].cycles").value(5))
-                .andExpect(jsonPath("$.waiting[0].forgivenCycles").value(0))
+                .andExpect(jsonPath("$.waiting[0].forgivenCycles").value(2))
                 .andExpect(jsonPath("$.waiting[0].catchUps").value(1))
                 .andExpect(jsonPath("$.waiting[1].cycles").value(4))
-                .andExpect(jsonPath("$.waiting[1].forgivenCycles").value(3));
+                .andExpect(jsonPath("$.waiting[1].forgivenCycles").value(4));
     }
 
     @Test
@@ -242,7 +243,7 @@ class FairQueueIntegrationTest extends AbstractIntegrationTest {
         playAlone(a, maimai, 5);
         startPlaying(a, maimai);
         act(nora, maimai, "join")
-                .andExpect(jsonPath("$.waiting[0].forgivenCycles").value(3));
+                .andExpect(jsonPath("$.waiting[0].forgivenCycles").value(4));
 
         queueFacade.endSession();
         queueFacade.startSession();

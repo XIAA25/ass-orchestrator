@@ -19,7 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class BrandingService {
 
     static final int NAME_MAX_LENGTH = 40;
-    static final int LOGO_MAX_BYTES = 1024 * 1024;
+    // Logos stay in the installation's own database and network, so they can be generous.
+    static final int LOGO_MAX_BYTES = 5 * 1024 * 1024;
     private static final Pattern COLOR_PATTERN = Pattern.compile("#[0-9a-fA-F]{6}");
 
     @Autowired
@@ -32,24 +33,30 @@ public class BrandingService {
         return brandingCoreRepository.find();
     }
 
-    /** Replaces the name and the main colour; the logo is kept. */
+    /** Replaces the name and both colours; the logo is kept. */
     @Transactional
-    public Branding update(String name, String primaryColor) {
+    public Branding update(String name, String primaryColor, String secondaryColor) {
         String trimmedName = name == null ? "" : name.trim();
         if (trimmedName.isEmpty() || trimmedName.length() > NAME_MAX_LENGTH) {
             throw new InvalidBrandingException("Name must be 1 to " + NAME_MAX_LENGTH + " characters long");
         }
-        if (primaryColor == null || !COLOR_PATTERN.matcher(primaryColor).matches()) {
-            throw new InvalidBrandingException("Colour must be written as #rrggbb, for example #f97316");
-        }
+        requireColor(primaryColor);
+        requireColor(secondaryColor);
         Branding current = brandingCoreRepository.findForUpdate();
         return brandingCoreRepository.save(BrandingBuilder.builder(current)
                 .name(trimmedName)
                 .primaryColor(primaryColor.toLowerCase(Locale.ROOT))
+                .secondaryColor(secondaryColor.toLowerCase(Locale.ROOT))
                 .build());
     }
 
-    /** Stores a new logo (PNG, JPEG or WebP, at most 1 MB) and deletes the one it replaces. */
+    private static void requireColor(String color) {
+        if (color == null || !COLOR_PATTERN.matcher(color).matches()) {
+            throw new InvalidBrandingException("Colours must be written as #rrggbb, for example #f97316");
+        }
+    }
+
+    /** Stores a new logo (PNG, JPEG or WebP, at most 5 MB) and deletes the one it replaces. */
     @Transactional
     public Branding setLogo(byte[] data) {
         Branding current = brandingCoreRepository.findForUpdate();

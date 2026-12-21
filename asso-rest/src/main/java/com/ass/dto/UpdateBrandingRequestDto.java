@@ -9,5 +9,8 @@ public record UpdateBrandingRequestDto(
         @NotNull @Schema(example = "XIAA-play", description = "The arcade's name, 1-40 characters")
         String name,
 
-        @NotNull @Schema(example = "#f97316", description = "The main colour, #rrggbb")
-        String primaryColor) {}
+        @NotNull @Schema(example = "#f97316", description = "The main colour, #rrggbb: what players act on")
+        String primaryColor,
+
+        @NotNull @Schema(example = "#5b4bff", description = "The second colour, #rrggbb: information accents")
+        String secondaryColor) {}

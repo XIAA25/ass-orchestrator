@@ -77,6 +77,7 @@ public abstract class AbstractIntegrationTest {
         jdbcTemplate.update("DELETE FROM queue_activity");
         // The branding keeps its single row: it is reset to the defaults of migration V7.
         jdbcTemplate.update("UPDATE branding SET name = 'Arcade Scheduling System', primary_color = '#2563eb',"
+                + " secondary_color = '#5b4bff',"
                 + " logo_image_id = NULL");
         jdbcTemplate.update("DELETE FROM image");
         jdbcTemplate.update("DELETE FROM app_user");

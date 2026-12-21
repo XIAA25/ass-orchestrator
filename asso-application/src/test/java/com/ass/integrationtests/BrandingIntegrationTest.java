@@ -38,29 +38,35 @@ class BrandingIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Arcade Scheduling System"))
                 .andExpect(jsonPath("$.primaryColor").value("#2563eb"))
+                .andExpect(jsonPath("$.secondaryColor").value("#5b4bff"))
                 .andExpect(jsonPath("$.logoUrl").doesNotExist());
     }
 
     @Test
-    void theAdminChangesTheNameAndColourForEveryone() throws Exception {
-        update("  XIAA-play ", "#F97316")
+    void theAdminChangesTheNameAndColoursForEveryone() throws Exception {
+        update("  XIAA-play ", "#F97316", "#0EA5E9")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("XIAA-play"))
-                .andExpect(jsonPath("$.primaryColor").value("#f97316"));
+                .andExpect(jsonPath("$.primaryColor").value("#f97316"))
+                .andExpect(jsonPath("$.secondaryColor").value("#0ea5e9"));
 
         mockMvc.perform(get("/api/branding"))
                 .andExpect(jsonPath("$.name").value("XIAA-play"))
-                .andExpect(jsonPath("$.primaryColor").value("#f97316"));
+                .andExpect(jsonPath("$.primaryColor").value("#f97316"))
+                .andExpect(jsonPath("$.secondaryColor").value("#0ea5e9"));
     }
 
     @Test
     void invalidNamesAndColoursAreRefused() throws Exception {
-        update("", "#f97316")
+        update("", "#f97316", "#5b4bff")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Name must be 1 to 40 characters long"));
-        update("XIAA-play", "orange")
+        update("XIAA-play", "orange", "#5b4bff")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Colour must be written as #rrggbb, for example #f97316"));
+                .andExpect(jsonPath("$.detail").value("Colours must be written as #rrggbb, for example #f97316"));
+        update("XIAA-play", "#f97316", "purple")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Colours must be written as #rrggbb, for example #f97316"));
         mockMvc.perform(put("/api/admin/branding")
                         .cookie(admin)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -109,17 +115,17 @@ class BrandingIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void onlyPngJpegAndWebpUpTo1MbAreAccepted() throws Exception {
+    void onlyPngJpegAndWebpUpTo5MbAreAccepted() throws Exception {
         byte[] svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>"
                 .getBytes(StandardCharsets.UTF_8);
         uploadLogo(svg, admin)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Only PNG, JPEG and WebP images are accepted"));
-        byte[] tooLarge = new byte[1024 * 1024 + 1];
+        byte[] tooLarge = new byte[5 * 1024 * 1024 + 1];
         System.arraycopy(PNG, 0, tooLarge, 0, PNG.length);
         uploadLogo(tooLarge, admin)
                 .andExpect(status().isPayloadTooLarge())
-                .andExpect(jsonPath("$.detail").value("The image must be at most 1024 KB"));
+                .andExpect(jsonPath("$.detail").value("The image must be at most 5120 KB"));
         assertThat(imageCount()).isZero();
     }
 
@@ -129,13 +135,13 @@ class BrandingIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(put("/api/admin/branding")
                         .cookie(player)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(brandingJson("Mine", "#000000")))
+                        .content(brandingJson("Mine", "#000000", "#ffffff")))
                 .andExpect(status().isForbidden());
         uploadLogo(PNG, player).andExpect(status().isForbidden());
         mockMvc.perform(delete("/api/admin/branding/logo").cookie(player)).andExpect(status().isForbidden());
         mockMvc.perform(put("/api/admin/branding")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(brandingJson("Mine", "#000000")))
+                        .content(brandingJson("Mine", "#000000", "#ffffff")))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -144,11 +150,11 @@ class BrandingIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(get("/api/images/999999")).andExpect(status().isNotFound());
     }
 
-    private ResultActions update(String name, String color) throws Exception {
+    private ResultActions update(String name, String primaryColor, String secondaryColor) throws Exception {
         return mockMvc.perform(put("/api/admin/branding")
                 .cookie(admin)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(brandingJson(name, color)));
+                .content(brandingJson(name, primaryColor, secondaryColor)));
     }
 
     private ResultActions uploadLogo(byte[] bytes, Cookie cookie) throws Exception {
@@ -165,7 +171,9 @@ class BrandingIntegrationTest extends AbstractIntegrationTest {
         return jdbcTemplate.queryForObject("SELECT count(*) FROM image", Integer.class);
     }
 
-    private static String brandingJson(String name, String color) {
-        return String.format("{\"name\":\"%s\",\"primaryColor\":\"%s\"}", name, color);
+    private static String brandingJson(String name, String primaryColor, String secondaryColor) {
+        return String.format(
+                "{\"name\":\"%s\",\"primaryColor\":\"%s\",\"secondaryColor\":\"%s\"}",
+                name, primaryColor, secondaryColor);
     }
 }

@@ -13,6 +13,7 @@ public class BrandingDtoMapper {
         return BrandingDtoBuilder.builder()
                 .name(branding.name())
                 .primaryColor(branding.primaryColor())
+                .secondaryColor(branding.secondaryColor())
                 .logoUrl(branding.logoImageId() == null ? null : "/api/images/" + branding.logoImageId())
                 .build();
     }

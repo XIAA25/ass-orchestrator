@@ -28,6 +28,7 @@ class BrandingServiceTest {
     private static final Branding WITH_LOGO = BrandingBuilder.builder()
             .name("Arcade Scheduling System")
             .primaryColor("#2563eb")
+            .secondaryColor("#5b4bff")
             .logoImageId(5L)
             .build();
 
@@ -41,16 +42,17 @@ class BrandingServiceTest {
     private BrandingService brandingService;
 
     @Test
-    void updateTrimsTheNameLowercasesTheColourAndKeepsTheLogo() {
+    void updateTrimsTheNameLowercasesBothColoursAndKeepsTheLogo() {
         when(brandingCoreRepository.findForUpdate()).thenReturn(WITH_LOGO);
         when(brandingCoreRepository.save(any(Branding.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Branding updated = brandingService.update("  XIAA-play ", "#F97316");
+        Branding updated = brandingService.update("  XIAA-play ", "#F97316", "#0EA5E9");
 
         assertThat(updated)
                 .isEqualTo(BrandingBuilder.builder()
                         .name("XIAA-play")
                         .primaryColor("#f97316")
+                        .secondaryColor("#0ea5e9")
                         .logoImageId(5L)
                         .build());
     }
@@ -59,7 +61,7 @@ class BrandingServiceTest {
     @NullAndEmptySource
     @ValueSource(strings = {"   ", "an arcade name that is longer than forty c"})
     void updateRefusesANameThatIsEmptyOrTooLong(String name) {
-        assertThatThrownBy(() -> brandingService.update(name, "#f97316"))
+        assertThatThrownBy(() -> brandingService.update(name, "#f97316", "#5b4bff"))
                 .isInstanceOf(InvalidBrandingException.class)
                 .hasMessage("Name must be 1 to 40 characters long");
         verify(brandingCoreRepository, never()).save(any());
@@ -69,9 +71,12 @@ class BrandingServiceTest {
     @NullAndEmptySource
     @ValueSource(strings = {"orange", "#f9731", "#f973166", "f97316", "#g97316", "rgb(1,2,3)"})
     void updateRefusesAColourThatIsNotRrggbb(String color) {
-        assertThatThrownBy(() -> brandingService.update("XIAA-play", color))
+        assertThatThrownBy(() -> brandingService.update("XIAA-play", color, "#5b4bff"))
                 .isInstanceOf(InvalidBrandingException.class)
-                .hasMessage("Colour must be written as #rrggbb, for example #f97316");
+                .hasMessage("Colours must be written as #rrggbb, for example #f97316");
+        assertThatThrownBy(() -> brandingService.update("XIAA-play", "#f97316", color))
+                .isInstanceOf(InvalidBrandingException.class)
+                .hasMessage("Colours must be written as #rrggbb, for example #f97316");
         verify(brandingCoreRepository, never()).save(any());
     }
 

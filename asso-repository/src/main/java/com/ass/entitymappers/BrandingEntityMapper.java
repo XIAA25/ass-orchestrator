@@ -13,6 +13,7 @@ public class BrandingEntityMapper {
         return BrandingBuilder.builder()
                 .name(brandingEntity.getName())
                 .primaryColor(brandingEntity.getPrimaryColor())
+                .secondaryColor(brandingEntity.getSecondaryColor())
                 .logoImageId(brandingEntity.getLogoImageId())
                 .build();
     }
@@ -21,6 +22,7 @@ public class BrandingEntityMapper {
     public void copyToEntity(Branding branding, BrandingEntity brandingEntity) {
         brandingEntity.setName(branding.name());
         brandingEntity.setPrimaryColor(branding.primaryColor());
+        brandingEntity.setSecondaryColor(branding.secondaryColor());
         brandingEntity.setLogoImageId(branding.logoImageId());
     }
 }

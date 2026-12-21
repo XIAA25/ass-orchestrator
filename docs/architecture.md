@@ -151,7 +151,7 @@ in `asso-queue`'s `QueueRules`, called by `QueueService` under that lock.
 
 ## Real-time updates (OPEN)
 
-v2 pushed "something changed" to every browser with Server-Sent Events, and the page reloaded. v3
+v2 pushed "something changed" to every browser with Server-Sent Events, and the page reloaded. The ASS
 needs a push channel from orchestrator to dashboard. Candidates: SSE (one-way, simple, automatic
 reconnect) or WebSocket. Linked constraint: the browser `EventSource` API cannot set headers, so if
 SSE is chosen, authentication should use a cookie. See [open questions](../../docs/open-questions.md#architecture).

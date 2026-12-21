@@ -17,7 +17,9 @@ import org.springframework.web.bind.annotation.RestController;
 // Every action acts for the logged-in player and returns the activity's updated queue.
 @RestController
 @RequestMapping("/api/activities/{activityId}/queue")
-@Tag(name = "Queue", description = "Join an activity's queue, accept or skip your turn, and finish playing (FIFO)")
+@Tag(
+        name = "Queue",
+        description = "Join an activity's queue, accept or skip your turn, and finish playing (fair queue)")
 public class QueueController {
 
     @Autowired
@@ -38,7 +40,9 @@ public class QueueController {
 
     @PostMapping("/join")
     @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
-    @Operation(summary = "Join the back of the queue; a free seat is offered immediately")
+    @Operation(
+            summary =
+                    "Join the queue at your fair place (a lower fairness count goes first); a free seat is offered immediately")
     public ActivityQueueDto join(@PathVariable long activityId) {
         return activityQueueDtoMapper.toDto(queueFacade.join(activityId, currentUserId()));
     }

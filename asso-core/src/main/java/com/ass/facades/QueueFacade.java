@@ -35,8 +35,10 @@ public interface QueueFacade {
     ActivityQueue getQueue(long activityId);
 
     /**
-     * Joins the queue at the player's fair place: in front of the first waiting player with a higher fairness
-     * count (cycles on this activity this session, plus forgiven cycles), behind everyone else.
+     * Joins the queue at the player's fair place. Their fairness count (cycles on this activity this session, plus
+     * forgiven cycles) is first raised to at most the maximum catch-up behind the activity's pace (the highest
+     * count reached on it this session); they then go in front of the first waiting player with a higher count,
+     * never in front of a prioritized player.
      */
     ActivityQueue join(long activityId, long userId);
 

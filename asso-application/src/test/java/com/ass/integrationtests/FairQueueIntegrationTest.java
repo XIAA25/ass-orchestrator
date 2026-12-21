@@ -110,6 +110,22 @@ class FairQueueIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void anAdminAddPlacesThePlayerLikeAJoin() throws Exception {
+        long maimai = activity("maimai");
+        Player ann = player("ann");
+        Player bob = player("bob");
+        Player nora = player("nora");
+        startPlaying(ann, maimai);
+        act(bob, maimai, "join").andExpect(status().isOk());
+        playTurns(maimai, ann, 10); // 5 cycles each; Ann is on the seat again
+
+        admin(maimai, "add", nora)
+                .andExpect(jsonPath("$.waiting[*].username", contains("nora", "bob")))
+                .andExpect(jsonPath("$.waiting[0].forgivenCycles").value(3))
+                .andExpect(jsonPath("$.waiting[0].catchUps").value(1));
+    }
+
+    @Test
     void friendsArrivingTogetherAreForgivenAlikeAndPlayInTheirOrderOfArrival() throws Exception {
         long maimai = activity("maimai");
         Player ann = player("ann");

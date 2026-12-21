@@ -78,7 +78,7 @@ class AdminQueueIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void addingPutsThePlayerAtTheBackAndOffersAFreeSeat() throws Exception {
+    void addingPutsThePlayerInTheQueueAndOffersAFreeSeat() throws Exception {
         long maimai = activity("maimai", 1, 0);
         Player alice = player("alice");
         Player bob = player("bob");

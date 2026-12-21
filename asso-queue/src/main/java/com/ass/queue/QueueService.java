@@ -98,8 +98,8 @@ public class QueueService {
     @Value("${ass.queue.courtesy-cooldown:10s}")
     private Duration courtesyCooldown;
 
-    // Fair queue: a player joining further behind than this (in cycles) has the rest forgiven, so a catch-up
-    // lasts at most this many turns in a row. Becomes an admin setting when settings exist.
+    // Fair queue: a player joining more than this many cycles behind the activity's pace has the rest forgiven,
+    // so a catch-up gives at most this many extra turns. Becomes an admin setting when settings exist.
     @Value("${ass.queue.max-catch-up-cycles:2}")
     private int maxCatchUpCycles;
 

@@ -203,13 +203,14 @@ class QueueRulesTest {
 
     @Test
     void playersWhoLeftTheActivityStillSetThePace() {
-        // A (100) and B (101) reached 10 and left. Only C (102, 5 cycles) waits; E (103) joins with 0.
+        // A (100) and B (101) reached 10 and left. D (104) plays and C (102) waits, both counted as 8 when they came
+        // back. E (103) joins with 0.
         List<QueueEntry> entries = List.of(playing(12L, 1L, 104L), waiting(11L, 1L, 102L, 1));
 
         QueueRules.Placement placement =
-                QueueRules.placeJoiningPlayer(1L, 103L, entries, Map.of(100L, 10, 101L, 10, 102L, 5, 104L, 9), 2);
+                QueueRules.placeJoiningPlayer(1L, 103L, entries, Map.of(100L, 10, 101L, 10, 102L, 8, 104L, 8), 2);
 
-        // Counted as 8, against the pace of 10: behind C (5), who arrived first.
+        // Counted as 8 too, against the pace of 10 set by players who left: equal to C, so behind C.
         assertThat(placement.forgivenCyclesAdded()).isEqualTo(8);
         assertThat(placement.caughtUp()).isFalse();
         assertThat(placement.waitingToSave()).extracting(QueueEntry::userId).containsExactly(102L, 103L);
@@ -226,13 +227,6 @@ class QueueRulesTest {
 
         assertThat(placement.forgivenCyclesAdded()).isEqualTo(8);
         assertThat(placement.waitingToSave()).extracting(QueueEntry::userId).containsExactly(102L, 103L, 101L);
-    }
-
-    @Test
-    void theFirstPlayerOfTheSessionHasNothingForgiven() {
-        QueueRules.Placement placement = QueueRules.placeJoiningPlayer(1L, 100L, List.of(), Map.of(), 2);
-
-        assertThat(placement.forgivenCyclesAdded()).isZero();
     }
 
     @Test

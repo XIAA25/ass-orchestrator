@@ -96,12 +96,7 @@ final class QueueRules {
         int placedCount = count + forgivenCyclesAdded;
 
         List<QueueEntry> waiting = waitingInOrder(activityEntries);
-        int index = 0;
-        for (int candidate = 0; candidate < waiting.size(); candidate++) {
-            if (waiting.get(candidate).prioritized()) {
-                index = candidate + 1;
-            }
-        }
+        int index = firstPlaceAfterPrioritized(waiting);
         while (index < waiting.size()
                 && fairnessCounts.getOrDefault(waiting.get(index).userId(), 0) <= placedCount) {
             index++;
@@ -128,12 +123,7 @@ final class QueueRules {
         List<QueueEntry> others = waitingInOrder(activityEntries).stream()
                 .filter(entry -> !entry.id().equals(waitingEntry.id()))
                 .toList();
-        int index = 0;
-        for (int candidate = 0; candidate < others.size(); candidate++) {
-            if (others.get(candidate).prioritized()) {
-                index = candidate + 1;
-            }
-        }
+        int index = firstPlaceAfterPrioritized(others);
         List<QueueEntry> reordered = new ArrayList<>(others);
         reordered.add(
                 index, QueueEntryBuilder.builder(waitingEntry).prioritized(true).build());
@@ -150,6 +140,17 @@ final class QueueRules {
             counts.merge(credit.userId(), credit.forgivenCycles(), Integer::sum);
         }
         return counts;
+    }
+
+    // The place right behind the last prioritized waiting player (0 when there is none).
+    private static int firstPlaceAfterPrioritized(List<QueueEntry> waiting) {
+        int place = 0;
+        for (int index = 0; index < waiting.size(); index++) {
+            if (waiting.get(index).prioritized()) {
+                place = index + 1;
+            }
+        }
+        return place;
     }
 
     private static List<QueueEntry> renumbered(List<QueueEntry> waitingInNewOrder) {

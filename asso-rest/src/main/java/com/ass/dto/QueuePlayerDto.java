@@ -9,7 +9,7 @@ import java.time.Instant;
  * @param cycles counted plays on this activity in the running session
  * @param forgivenCycles cycles added because the player joined too far behind; their place was decided with
  *     {@code cycles + forgivenCycles}
- * @param catchUps times this session the player joined in front of someone because they had fewer cycles
+ * @param catchUps times this session the player joined in front of someone because of a lower fairness count
  * @param prioritized the admin moved the player to the front for their next turn
  */
 @RecordBuilder

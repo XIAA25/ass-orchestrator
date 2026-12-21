@@ -32,15 +32,17 @@ public class AdminBrandingController {
 
     @PutMapping
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Replace the arcade's name and main colour; the logo is kept")
+    @Operation(summary = "Replace the arcade's name and both colours; the logo is kept")
     public BrandingDto update(@Valid @RequestBody UpdateBrandingRequestDto updateBrandingRequestDto) {
-        return brandingDtoMapper.toDto(
-                brandingService.update(updateBrandingRequestDto.name(), updateBrandingRequestDto.primaryColor()));
+        return brandingDtoMapper.toDto(brandingService.update(
+                updateBrandingRequestDto.name(),
+                updateBrandingRequestDto.primaryColor(),
+                updateBrandingRequestDto.secondaryColor()));
     }
 
     @PutMapping(path = "/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Upload the logo: PNG, JPEG or WebP, at most 1 MB. Replaces the previous one")
+    @Operation(summary = "Upload the logo: PNG, JPEG or WebP, at most 5 MB. Replaces the previous one")
     public BrandingDto setLogo(@RequestPart("file") MultipartFile file) throws IOException {
         return brandingDtoMapper.toDto(brandingService.setLogo(file.getBytes()));
     }

@@ -11,6 +11,13 @@ import java.util.List;
  * @param pausedSince when the queues were paused, or null while they run
  * @param session the running session, or null when none runs (the queues are then closed)
  * @param activities the activities that are on, sorted by name
+ * @param maxCatchUpCycles the fair queue's maximum catch-up (K), so the dashboard explains the rule with the
+ *     value actually in use
  */
 @RecordBuilder
-public record Board(Instant now, Instant pausedSince, ArcadeSession session, List<BoardActivity> activities) {}
+public record Board(
+        Instant now,
+        Instant pausedSince,
+        ArcadeSession session,
+        List<BoardActivity> activities,
+        int maxCatchUpCycles) {}

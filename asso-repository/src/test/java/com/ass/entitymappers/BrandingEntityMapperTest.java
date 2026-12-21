@@ -17,6 +17,7 @@ class BrandingEntityMapperTest {
     private static final Branding BRANDING = BrandingBuilder.builder()
             .name("XIAA-play")
             .primaryColor("#f97316")
+            .secondaryColor("#5b4bff")
             .logoImageId(3L)
             .build();
 
@@ -28,6 +29,7 @@ class BrandingEntityMapperTest {
         BrandingEntity brandingEntity = BrandingEntity.builder()
                 .name("XIAA-play")
                 .primaryColor("#f97316")
+                .secondaryColor("#5b4bff")
                 .logoImageId(3L)
                 .build();
 

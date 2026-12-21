@@ -11,7 +11,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public record BrandingDto(
         @Schema(example = "XIAA-play") String name,
 
-        @Schema(example = "#f97316", description = "The main colour, #rrggbb")
+        @Schema(example = "#f97316", description = "The main colour, #rrggbb: what players act on")
         String primaryColor,
+
+        @Schema(example = "#5b4bff", description = "The second colour, #rrggbb: information accents")
+        String secondaryColor,
 
         @Schema(example = "/api/images/12") String logoUrl) {}

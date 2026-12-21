@@ -50,6 +50,7 @@ class BoardIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.now").isString())
                 .andExpect(jsonPath("$.pausedSince").doesNotExist())
                 .andExpect(jsonPath("$.session.running").value(true))
+                .andExpect(jsonPath("$.maxCatchUpCycles").value(1))
                 .andExpect(jsonPath("$.activities[*].name", contains("maimai", "wacca")))
                 .andExpect(jsonPath("$.activities[0].id").value(maimai))
                 .andExpect(jsonPath("$.activities[0].capacity").value(1))

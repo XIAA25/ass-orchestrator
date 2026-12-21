@@ -685,6 +685,7 @@ public class QueueService {
                 .pausedSince(queueStateCoreRepository.findPausedSince().orElse(null))
                 .session(session.orElse(null))
                 .activities(activities)
+                .maxCatchUpCycles(maxCatchUpCycles)
                 .build();
     }
 

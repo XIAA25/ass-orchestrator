@@ -23,6 +23,7 @@ class QueueEntryEntityMapperTest {
             .status(QueueEntryStatus.OFFERED)
             .position(3)
             .skipCount(2)
+            .prioritized(true)
             .offerExpiresAt(EXPIRES)
             .build();
 
@@ -37,6 +38,7 @@ class QueueEntryEntityMapperTest {
                 .status(QueueEntryStatus.OFFERED)
                 .position(3)
                 .skipCount(2)
+                .prioritized(true)
                 .offerExpiresAt(EXPIRES)
                 .build();
         queueEntryEntity.setId(7L);
@@ -54,6 +56,7 @@ class QueueEntryEntityMapperTest {
                 .status(QueueEntryStatus.OFFERED)
                 .position(3)
                 .skipCount(2)
+                .prioritized(true)
                 .offerExpiresAt(EXPIRES)
                 .build();
 

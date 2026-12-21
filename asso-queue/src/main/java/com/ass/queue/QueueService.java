@@ -7,6 +7,8 @@ import com.ass.domain.queue.ActivityQueue;
 import com.ass.domain.queue.ActivityQueueBuilder;
 import com.ass.domain.queue.ArcadeSession;
 import com.ass.domain.queue.ArcadeSessionBuilder;
+import com.ass.domain.queue.FairnessCredit;
+import com.ass.domain.queue.FairnessCreditBuilder;
 import com.ass.domain.queue.Play;
 import com.ass.domain.queue.PlayBuilder;
 import com.ass.domain.queue.PlayEndReason;
@@ -24,6 +26,7 @@ import com.ass.exceptions.UserNotFoundException;
 import com.ass.genericrepositories.ActivityCoreRepository;
 import com.ass.genericrepositories.ArcadeSessionCoreRepository;
 import com.ass.genericrepositories.CourtesyCooldownCoreRepository;
+import com.ass.genericrepositories.FairnessCreditCoreRepository;
 import com.ass.genericrepositories.PlayCoreRepository;
 import com.ass.genericrepositories.QueueEntryCoreRepository;
 import com.ass.genericrepositories.QueueStateCoreRepository;
@@ -73,6 +76,9 @@ public class QueueService {
     private CourtesyCooldownCoreRepository courtesyCooldownCoreRepository;
 
     @Autowired
+    private FairnessCreditCoreRepository fairnessCreditCoreRepository;
+
+    @Autowired
     private UserService userService;
 
     @Autowired
@@ -91,6 +97,11 @@ public class QueueService {
     // others get a chance to join first. Becomes an admin setting when settings exist.
     @Value("${ass.queue.courtesy-cooldown:10s}")
     private Duration courtesyCooldown;
+
+    // Fair queue: a player joining further behind than this (in cycles) has the rest forgiven, so a catch-up
+    // lasts at most this many turns in a row. Becomes an admin setting when settings exist.
+    @Value("${ass.queue.max-catch-up-cycles:2}")
+    private int maxCatchUpCycles;
 
     @Transactional(readOnly = true)
     public List<ActivityOverview> listEnabledActivities() {
@@ -156,7 +167,7 @@ public class QueueService {
             throw new QueueActionNotAllowedException(
                     String.format("Courtesy cooldown: %d s remaining", secondsRemaining));
         }
-        addAtTheBack(activityId, userId, activityEntries);
+        addInFairPlace(activityId, userId, activityEntries);
         return view(activityId);
     }
 
@@ -194,6 +205,7 @@ public class QueueService {
                 .playStartedAt(now)
                 .offerExpiresAt(null)
                 .skipCount(0)
+                .prioritized(false)
                 .build()));
         // Always re-offer: the player no longer holds an offer, so they can now be offered a free seat they
         // were passed over for elsewhere (playing elsewhere allows that), and a switch freed a seat.
@@ -361,7 +373,7 @@ public class QueueService {
         return view(activityId);
     }
 
-    /** Admin: adds the player at the back of the queue, like a join but ignoring their courtesy cooldown. */
+    /** Admin: adds the player to the queue like a join (at their fair place), ignoring their courtesy cooldown. */
     @Transactional
     public ActivityQueue add(long activityId, long userId) {
         lockQueuesWhileRunning();
@@ -371,7 +383,7 @@ public class QueueService {
         if (activityEntries.stream().anyMatch(entry -> entry.userId() == userId)) {
             throw new QueueActionNotAllowedException("That player is already in this queue");
         }
-        addAtTheBack(activityId, userId, activityEntries);
+        addInFairPlace(activityId, userId, activityEntries);
         return view(activityId);
     }
 
@@ -409,19 +421,64 @@ public class QueueService {
                 .playStartedAt(now)
                 .offerExpiresAt(null)
                 .skipCount(0)
+                .prioritized(false)
                 .build();
         queueEntryCoreRepository.saveAll(List.of(playing));
         offerFreeSeats();
         return view(activityId);
     }
 
-    private void addAtTheBack(long activityId, long userId, List<QueueEntry> activityEntries) {
-        queueEntryCoreRepository.saveAll(List.of(QueueEntryBuilder.builder()
-                .activityId(activityId)
-                .userId(userId)
-                .status(QueueEntryStatus.WAITING)
-                .position(QueueRules.nextWaitingPosition(activityEntries))
-                .build()));
+    /**
+     * Admin: the waiting player moves to the front of the queue (behind players already prioritized) for their
+     * next turn. Prioritizing a player who already is changes nothing. A player holding an offer or playing
+     * already has a seat, so only a waiting player can be prioritized.
+     */
+    @Transactional
+    public ActivityQueue prioritize(long activityId, long userId) {
+        lockQueuesWhileRunning();
+        enabledActivity(activityId);
+        List<QueueEntry> activityEntries = queueEntryCoreRepository.findByActivityId(activityId);
+        QueueEntry entry = activityEntries.stream()
+                .filter(candidate -> candidate.userId() == userId)
+                .findFirst()
+                .orElseThrow(() -> new QueueActionNotAllowedException("That player is not in this queue"));
+        if (entry.status() != QueueEntryStatus.WAITING) {
+            throw new QueueActionNotAllowedException("Only a waiting player can be prioritized");
+        }
+        if (!entry.prioritized()) {
+            // Reordering changes nobody's right to a seat, so no seat needs to be offered here.
+            queueEntryCoreRepository.saveAll(QueueRules.prioritize(entry, activityEntries));
+        }
+        return view(activityId);
+    }
+
+    /**
+     * Places a joining player at their fair place ({@link QueueRules#placeJoiningPlayer}) and records the
+     * cycles forgiven and the catch-up, if any. Only called by queue actions, so a session runs.
+     */
+    private void addInFairPlace(long activityId, long userId, List<QueueEntry> activityEntries) {
+        long sessionId = runningSessionId();
+        Map<Long, FairnessCredit> credits =
+                fairnessCreditCoreRepository.findBySessionIdAndActivityId(sessionId, activityId);
+        QueueRules.Placement placement = QueueRules.placeJoiningPlayer(
+                activityId,
+                userId,
+                activityEntries,
+                QueueRules.fairnessCounts(
+                        playCoreRepository.countCountedPlaysPerPlayer(sessionId, activityId), credits),
+                maxCatchUpCycles);
+        if (placement.forgivenCyclesAdded() > 0 || placement.caughtUp()) {
+            FairnessCredit credit = credits.getOrDefault(
+                    userId, FairnessCreditBuilder.builder().userId(userId).build());
+            fairnessCreditCoreRepository.save(
+                    sessionId,
+                    activityId,
+                    FairnessCreditBuilder.builder(credit)
+                            .forgivenCycles(credit.forgivenCycles() + placement.forgivenCyclesAdded())
+                            .catchUps(credit.catchUps() + (placement.caughtUp() ? 1 : 0))
+                            .build());
+        }
+        queueEntryCoreRepository.saveAll(placement.waitingToSave());
         offerFreeSeats();
     }
 
@@ -562,18 +619,32 @@ public class QueueService {
 
     private ActivityQueue view(long activityId) {
         List<QueueEntry> entries = queueEntryCoreRepository.findByActivityId(activityId);
+        // Without a running session the queues are empty, so there is nothing to count.
+        Long sessionId = runningSessionId();
+        Map<Long, Integer> cycles =
+                sessionId == null ? Map.of() : playCoreRepository.countCountedPlaysPerPlayer(sessionId, activityId);
+        Map<Long, FairnessCredit> credits = sessionId == null
+                ? Map.of()
+                : fairnessCreditCoreRepository.findBySessionIdAndActivityId(sessionId, activityId);
         Map<Long, String> usernames =
                 userService
                         .findAllByIds(entries.stream().map(QueueEntry::userId).toList())
                         .stream()
                         .collect(Collectors.toMap(User::id, User::username, (first, second) -> first));
-        Function<QueueEntry, QueuePlayer> toPlayer = entry -> QueuePlayerBuilder.builder()
-                .userId(entry.userId())
-                .username(usernames.get(entry.userId()))
-                .skipCount(entry.skipCount())
-                .offerExpiresAt(entry.offerExpiresAt())
-                .playStartedAt(entry.playStartedAt())
-                .build();
+        Function<QueueEntry, QueuePlayer> toPlayer = entry -> {
+            Optional<FairnessCredit> credit = Optional.ofNullable(credits.get(entry.userId()));
+            return QueuePlayerBuilder.builder()
+                    .userId(entry.userId())
+                    .username(usernames.get(entry.userId()))
+                    .skipCount(entry.skipCount())
+                    .offerExpiresAt(entry.offerExpiresAt())
+                    .playStartedAt(entry.playStartedAt())
+                    .cycles(cycles.getOrDefault(entry.userId(), 0))
+                    .forgivenCycles(credit.map(FairnessCredit::forgivenCycles).orElse(0))
+                    .catchUps(credit.map(FairnessCredit::catchUps).orElse(0))
+                    .prioritized(entry.prioritized())
+                    .build();
+        };
         return ActivityQueueBuilder.builder()
                 .activityId(activityId)
                 .now(clock.instant())

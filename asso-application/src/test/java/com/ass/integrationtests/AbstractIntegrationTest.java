@@ -70,6 +70,7 @@ public abstract class AbstractIntegrationTest {
         jdbcTemplate.update("DELETE FROM queue_play");
         jdbcTemplate.update("DELETE FROM queue_entry");
         jdbcTemplate.update("DELETE FROM queue_cooldown");
+        jdbcTemplate.update("DELETE FROM queue_fairness_credit");
         jdbcTemplate.update("DELETE FROM queue_arcade_session");
         // queue_state keeps its single row: only the pause is reset.
         jdbcTemplate.update("UPDATE queue_state SET paused_since = NULL");

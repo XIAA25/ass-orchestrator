@@ -40,6 +40,9 @@ public class QueueEntryEntity extends BaseEntity {
     @Column(name = "skip_count", nullable = false)
     private int skipCount;
 
+    @Column(name = "prioritized", nullable = false)
+    private boolean prioritized;
+
     @Column(name = "offer_expires_at")
     private Instant offerExpiresAt;
 

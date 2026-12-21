@@ -16,6 +16,7 @@ public class QueueEntryEntityMapper {
                 .status(queueEntryEntity.getStatus())
                 .position(queueEntryEntity.getPosition())
                 .skipCount(queueEntryEntity.getSkipCount())
+                .prioritized(queueEntryEntity.isPrioritized())
                 .offerExpiresAt(queueEntryEntity.getOfferExpiresAt())
                 .playStartedAt(queueEntryEntity.getPlayStartedAt())
                 .build();
@@ -35,6 +36,7 @@ public class QueueEntryEntityMapper {
         queueEntryEntity.setStatus(queueEntry.status());
         queueEntryEntity.setPosition(queueEntry.position());
         queueEntryEntity.setSkipCount(queueEntry.skipCount());
+        queueEntryEntity.setPrioritized(queueEntry.prioritized());
         queueEntryEntity.setOfferExpiresAt(queueEntry.offerExpiresAt());
         queueEntryEntity.setPlayStartedAt(queueEntry.playStartedAt());
     }

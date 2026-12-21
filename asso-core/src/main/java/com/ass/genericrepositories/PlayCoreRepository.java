@@ -3,10 +3,14 @@ package com.ass.genericrepositories;
 import com.ass.domain.queue.CycleTotals;
 import com.ass.domain.queue.Play;
 import java.util.List;
+import java.util.Map;
 
 public interface PlayCoreRepository {
 
     void saveAll(List<Play> plays);
+
+    /** Each player's number of counted plays (cycles) on the activity in the session, by user id. */
+    Map<Long, Integer> countCountedPlaysPerPlayer(long sessionId, long activityId);
 
     /** The session's counted plays, summed per player and activity. */
     List<CycleTotals> sumCountedPlaysOfSession(long sessionId);

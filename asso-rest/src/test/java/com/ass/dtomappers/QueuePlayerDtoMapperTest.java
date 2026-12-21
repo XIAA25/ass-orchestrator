@@ -25,6 +25,10 @@ class QueuePlayerDtoMapperTest {
                         .username("player1")
                         .skipCount(1)
                         .playStartedAt(started)
+                        .cycles(4)
+                        .forgivenCycles(2)
+                        .catchUps(3)
+                        .prioritized(true)
                         .build()))
                 .usingRecursiveComparison()
                 .isEqualTo(QueuePlayerDtoBuilder.builder()
@@ -32,6 +36,10 @@ class QueuePlayerDtoMapperTest {
                         .username("player1")
                         .skipCount(1)
                         .playStartedAt(started)
+                        .cycles(4)
+                        .forgivenCycles(2)
+                        .catchUps(3)
+                        .prioritized(true)
                         .build());
     }
 }

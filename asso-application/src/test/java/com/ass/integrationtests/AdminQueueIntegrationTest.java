@@ -147,7 +147,7 @@ class AdminQueueIntegrationTest extends AbstractIntegrationTest {
         long maimai = activity("maimai", 1, 0);
         Player alice = player("alice");
 
-        for (String action : new String[] {"kick", "add", "set-playing"}) {
+        for (String action : new String[] {"kick", "add", "set-playing", "prioritize"}) {
             mockMvc.perform(post("/api/admin/activities/" + maimai + "/queue/" + action + "/" + alice.id())
                             .cookie(alice.cookie()))
                     .andExpect(status().isForbidden());

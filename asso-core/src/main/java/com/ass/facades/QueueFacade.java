@@ -4,6 +4,7 @@ import com.ass.domain.queue.Activity;
 import com.ass.domain.queue.ActivityOverview;
 import com.ass.domain.queue.ActivityQueue;
 import com.ass.domain.queue.ArcadeSession;
+import com.ass.domain.queue.Board;
 import com.ass.domain.queue.QueueStatus;
 import com.ass.domain.queue.SessionSummary;
 import java.util.List;
@@ -30,6 +31,12 @@ public interface QueueFacade {
      * it off empties its queue and ends its plays; a capacity change takes effect for the next turn offers.
      */
     Activity updateActivity(long id, Activity activity);
+
+    /**
+     * Everything the main screen shows, in one read: every activity that is on with its queue, the pause, the
+     * running session and the server's time. Its cost does not grow with the number of activities.
+     */
+    Board getBoard();
 
     /** The queue of an activity that is on. */
     ActivityQueue getQueue(long activityId);

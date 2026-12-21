@@ -16,6 +16,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -134,6 +135,59 @@ class QueueConcurrencyIntegrationTest extends AbstractIntegrationTest {
                     .isEqualTo(1);
             assertThat(count("SELECT count(*) FROM queue_entry WHERE status = 'PLAYING' AND activity_id = " + next))
                     .isEqualTo(1);
+        }
+    }
+
+    @Test
+    void noQueueChangeCommitsAfterAPauseHasTakenEffect() throws Exception {
+        // Repeated because the race, without the lock, depends on timing.
+        for (int round = 0; round < 5; round++) {
+            long activityId = activity("pause-race" + round, 1);
+            List<Callable<Object>> tasks = new ArrayList<>();
+            for (int index = 0; index < 12; index++) {
+                long player = user("pause-race" + round + "-" + index);
+                tasks.add(() -> queueFacade.join(activityId, player));
+            }
+            AtomicInteger entriesWhenPaused = new AtomicInteger(-1);
+            tasks.add(() -> {
+                queueFacade.pause();
+                entriesWhenPaused.set(count("SELECT count(*) FROM queue_entry WHERE activity_id = " + activityId));
+                return null;
+            });
+
+            List<Throwable> failures = runAtOnce(tasks);
+
+            assertThat(failures)
+                    .filteredOn(failure -> failure != null)
+                    .allSatisfy(failure -> assertThat(failure)
+                            .isInstanceOf(QueueActionNotAllowedException.class)
+                            .hasMessage("The queues are paused"));
+            // Every join either committed before the pause took effect, or was refused: none slipped in after.
+            assertThat(count("SELECT count(*) FROM queue_entry WHERE activity_id = " + activityId))
+                    .isEqualTo(entriesWhenPaused.get());
+            queueFacade.resume();
+        }
+    }
+
+    @Test
+    void anAdminKickRacingThePlayersDoneEndsThePlayExactlyOnce() throws Exception {
+        for (int round = 0; round < 10; round++) {
+            long maimai = activity("kick-race" + round, 1);
+            long player = user("player" + round);
+            queueFacade.join(maimai, player);
+            queueFacade.accept(maimai, player);
+
+            List<Throwable> failures =
+                    runAtOnce(List.of(() -> queueFacade.kick(maimai, player), () -> queueFacade.done(maimai, player)));
+
+            assertThat(failures)
+                    .filteredOn(failure -> failure != null)
+                    .singleElement()
+                    .isInstanceOf(QueueActionNotAllowedException.class);
+            assertThat(count("SELECT count(*) FROM queue_play WHERE activity_id = " + maimai))
+                    .isEqualTo(1);
+            assertThat(count("SELECT count(*) FROM queue_entry WHERE activity_id = " + maimai))
+                    .isZero();
         }
     }
 

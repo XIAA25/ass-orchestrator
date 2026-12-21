@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -36,4 +37,12 @@ public interface QueueEntryRepository extends JpaRepository<QueueEntryEntity, Lo
 
     @Query("select e.activityId, count(e) from QueueEntryEntity e where e.status = :status group by e.activityId")
     List<Object[]> countByActivityIdWithStatus(@Param("status") QueueEntryStatus status);
+
+    // Null timestamps stay null (null + interval is null). make_interval takes fractional seconds.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            value = "UPDATE queue_entry SET play_started_at = play_started_at + make_interval(secs => :seconds),"
+                    + " offer_expires_at = offer_expires_at + make_interval(secs => :seconds)",
+            nativeQuery = true)
+    int shiftTimersBySeconds(@Param("seconds") double seconds);
 }

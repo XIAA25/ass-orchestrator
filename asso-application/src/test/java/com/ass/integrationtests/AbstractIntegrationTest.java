@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.ass.App;
 import com.ass.domain.user.UserRegistrationBuilder;
 import com.ass.services.UserService;
+import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -64,6 +65,9 @@ public abstract class AbstractIntegrationTest {
     void deleteTestData() {
         jdbcTemplate.update("DELETE FROM queue_play");
         jdbcTemplate.update("DELETE FROM queue_entry");
+        jdbcTemplate.update("DELETE FROM queue_cooldown");
+        // queue_state keeps its single row: only the pause is reset.
+        jdbcTemplate.update("UPDATE queue_state SET paused_since = NULL");
         jdbcTemplate.update("DELETE FROM queue_activity");
         jdbcTemplate.update("DELETE FROM app_user");
     }
@@ -96,6 +100,11 @@ public abstract class AbstractIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn()
                 .getResponse();
+    }
+
+    /** The id of the player created by a registration response. */
+    protected static long registeredPlayerId(MockHttpServletResponse registration) throws Exception {
+        return ((Number) JsonPath.read(registration.getContentAsString(), "$.id")).longValue();
     }
 
     protected static String registrationJson(String username, String password) {

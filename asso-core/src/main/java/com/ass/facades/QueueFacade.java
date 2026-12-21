@@ -3,6 +3,7 @@ package com.ass.facades;
 import com.ass.domain.queue.Activity;
 import com.ass.domain.queue.ActivityOverview;
 import com.ass.domain.queue.ActivityQueue;
+import com.ass.domain.queue.QueueStatus;
 import java.util.List;
 
 /**
@@ -44,4 +45,27 @@ public interface QueueFacade {
 
     /** Ends the player's play; it counts as a cycle if it lasted at least the minimum cycle time. */
     ActivityQueue done(long activityId, long userId);
+
+    QueueStatus getStatus();
+
+    /**
+     * Pauses every queue: all queue actions are refused, for admins too, and every timer stands still.
+     * Pausing while paused changes nothing.
+     */
+    QueueStatus pause();
+
+    /** Resumes the queues; timers continue where they stood. Resuming while running changes nothing. */
+    QueueStatus resume();
+
+    /** Admin: removes the player from the activity's queue; a play is ended and recorded as kicked. */
+    ActivityQueue kick(long activityId, long userId);
+
+    /** Admin: adds the player at the back of the queue, ignoring their courtesy cooldown. */
+    ActivityQueue add(long activityId, long userId);
+
+    /**
+     * Admin: makes the player play on the activity at once, on a free seat (or the one they were offered).
+     * A play on another activity ends as a switch.
+     */
+    ActivityQueue setPlaying(long activityId, long userId);
 }

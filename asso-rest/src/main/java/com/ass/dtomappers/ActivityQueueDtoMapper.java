@@ -17,6 +17,7 @@ public class ActivityQueueDtoMapper {
         return ActivityQueueDtoBuilder.builder()
                 .activityId(activityQueue.activityId())
                 .now(activityQueue.now())
+                .pausedSince(activityQueue.pausedSince())
                 .playing(activityQueue.playing().stream()
                         .map(queuePlayerDtoMapper::toDto)
                         .toList())

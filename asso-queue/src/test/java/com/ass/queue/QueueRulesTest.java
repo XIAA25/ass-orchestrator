@@ -153,6 +153,14 @@ class QueueRulesTest {
     }
 
     @Test
+    void nobodyWaitingIgnoresPlayersWhoPlayOrHoldAnOffer() {
+        assertThat(QueueRules.nobodyWaiting(List.of(playing(10L, 1L, 100L), offered(11L, 1L, 101L))))
+                .isTrue();
+        assertThat(QueueRules.nobodyWaiting(List.of(playing(10L, 1L, 100L), waiting(11L, 1L, 101L, 1))))
+                .isFalse();
+    }
+
+    @Test
     void aPlayCountsOnlyFromTheMinimumCycleTime() {
         assertThat(QueueRules.countsAsCycle(29, 30)).isFalse();
         assertThat(QueueRules.countsAsCycle(30, 30)).isTrue();

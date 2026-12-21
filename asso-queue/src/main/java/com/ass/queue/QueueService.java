@@ -13,12 +13,17 @@ import com.ass.domain.queue.QueueEntryBuilder;
 import com.ass.domain.queue.QueueEntryStatus;
 import com.ass.domain.queue.QueuePlayer;
 import com.ass.domain.queue.QueuePlayerBuilder;
+import com.ass.domain.queue.QueueStatus;
+import com.ass.domain.queue.QueueStatusBuilder;
 import com.ass.domain.user.User;
 import com.ass.exceptions.ActivityNotFoundException;
 import com.ass.exceptions.QueueActionNotAllowedException;
+import com.ass.exceptions.UserNotFoundException;
 import com.ass.genericrepositories.ActivityCoreRepository;
+import com.ass.genericrepositories.CourtesyCooldownCoreRepository;
 import com.ass.genericrepositories.PlayCoreRepository;
 import com.ass.genericrepositories.QueueEntryCoreRepository;
+import com.ass.genericrepositories.QueueStateCoreRepository;
 import com.ass.services.UserService;
 import java.time.Clock;
 import java.time.Duration;
@@ -38,8 +43,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Queue actions. Every method that changes queue state is one transaction whose first database call is
  * {@link QueueEntryCoreRepository#lockAllQueues()}: all queue changes run one after another, and each one
- * reads state that the previous one fully committed (ADR-007). The rules themselves live in
- * {@link QueueRules}.
+ * reads state that the previous one fully committed (ADR-007). Right after the lock, every queue action
+ * refuses to run while the queues are paused ({@link #lockQueuesWhileRunning()}); only pause, resume and
+ * the expiry of turn offers take the lock without that check. The rules themselves live in {@link QueueRules}.
  */
 @Service
 public class QueueService {
@@ -52,6 +58,12 @@ public class QueueService {
 
     @Autowired
     private ActivityCoreRepository activityCoreRepository;
+
+    @Autowired
+    private QueueStateCoreRepository queueStateCoreRepository;
+
+    @Autowired
+    private CourtesyCooldownCoreRepository courtesyCooldownCoreRepository;
 
     @Autowired
     private UserService userService;
@@ -67,6 +79,11 @@ public class QueueService {
     // the others waiting should not lose two minutes if they ignore the offer.
     @Value("${ass.queue.cross-activity-turn-offer-timeout:30s}")
     private Duration crossActivityTurnOfferTimeout;
+
+    // After leaving an activity nobody was waiting for, a player waits this long before rejoining it, so
+    // others get a chance to join first. Becomes an admin setting when settings exist.
+    @Value("${ass.queue.courtesy-cooldown:10s}")
+    private Duration courtesyCooldown;
 
     @Transactional(readOnly = true)
     public List<ActivityOverview> listEnabledActivities() {
@@ -84,27 +101,48 @@ public class QueueService {
         return view(enabledActivity(activityId).id());
     }
 
+    @Transactional(readOnly = true)
+    public QueueStatus getStatus() {
+        return status();
+    }
+
+    /**
+     * The first call of every transaction that changes queue state, except pause, resume and expiry: takes
+     * the queue lock, then refuses to go on while the queues are paused.
+     */
+    @Transactional
+    public void lockQueuesWhileRunning() {
+        queueEntryCoreRepository.lockAllQueues();
+        if (queueStateCoreRepository.findPausedSince().isPresent()) {
+            throw new QueueActionNotAllowedException("The queues are paused");
+        }
+    }
+
     @Transactional
     public ActivityQueue join(long activityId, long userId) {
-        queueEntryCoreRepository.lockAllQueues();
+        lockQueuesWhileRunning();
         enabledActivity(activityId);
         List<QueueEntry> activityEntries = queueEntryCoreRepository.findByActivityId(activityId);
         if (activityEntries.stream().anyMatch(entry -> entry.userId() == userId)) {
             throw new QueueActionNotAllowedException("You are already in this queue");
         }
-        queueEntryCoreRepository.saveAll(List.of(QueueEntryBuilder.builder()
-                .activityId(activityId)
-                .userId(userId)
-                .status(QueueEntryStatus.WAITING)
-                .position(QueueRules.nextWaitingPosition(activityEntries))
-                .build()));
-        offerFreeSeats();
+        Instant now = clock.instant();
+        Optional<Instant> cooldownEnd = courtesyCooldownCoreRepository
+                .findExpiry(userId, activityId)
+                .filter(expiresAt -> expiresAt.isAfter(now));
+        if (cooldownEnd.isPresent()) {
+            long secondsRemaining =
+                    (Duration.between(now, cooldownEnd.orElseThrow()).toMillis() + 999) / 1000;
+            throw new QueueActionNotAllowedException(
+                    String.format("Courtesy cooldown: %d s remaining", secondsRemaining));
+        }
+        addAtTheBack(activityId, userId, activityEntries);
         return view(activityId);
     }
 
     @Transactional
     public ActivityQueue leave(long activityId, long userId) {
-        queueEntryCoreRepository.lockAllQueues();
+        lockQueuesWhileRunning();
         enabledActivity(activityId);
         QueueEntry entry = entryOf(activityId, userId);
         if (entry.status() == QueueEntryStatus.PLAYING) {
@@ -117,7 +155,7 @@ public class QueueService {
 
     @Transactional
     public ActivityQueue accept(long activityId, long userId) {
-        queueEntryCoreRepository.lockAllQueues();
+        lockQueuesWhileRunning();
         enabledActivity(activityId);
         QueueEntry entry = entryOf(activityId, userId);
         if (entry.status() != QueueEntryStatus.OFFERED) {
@@ -129,26 +167,15 @@ public class QueueService {
             throw new QueueActionNotAllowedException("Your turn offer has expired");
         }
         // Accepting while playing elsewhere switches activity: that play ends here, in the same transaction,
-        // so a player never plays on two activities.
-        Optional<QueueEntry> playingElsewhere = queueEntryCoreRepository.findAll().stream()
-                .filter(other -> other.userId() == userId && other.status() == QueueEntryStatus.PLAYING)
-                .findFirst();
-        if (playingElsewhere.isPresent()) {
-            QueueEntry previous = playingElsewhere.orElseThrow();
-            Activity previousActivity = activityCoreRepository
-                    .findById(previous.activityId())
-                    .orElseThrow(() -> new ActivityNotFoundException(previous.activityId()));
-            playCoreRepository.saveAll(
-                    List.of(endPlay(previous, previousActivity, PlayEndReason.SWITCHED_ACTIVITY, now)));
-            queueEntryCoreRepository.deleteAll(List.of(previous));
-        }
+        // so a player never plays on two activities. Leaving it counts as leaving it for the cooldown.
+        boolean switched = endPlayElsewhere(userId, activityId, now, true);
         queueEntryCoreRepository.saveAll(List.of(QueueEntryBuilder.builder(entry)
                 .status(QueueEntryStatus.PLAYING)
                 .playStartedAt(now)
                 .offerExpiresAt(null)
                 .skipCount(0)
                 .build()));
-        if (playingElsewhere.isPresent()) {
+        if (switched) {
             offerFreeSeats(); // the seat freed on the previous activity
         }
         return view(activityId);
@@ -156,7 +183,7 @@ public class QueueService {
 
     @Transactional
     public ActivityQueue skip(long activityId, long userId) {
-        queueEntryCoreRepository.lockAllQueues();
+        lockQueuesWhileRunning();
         enabledActivity(activityId);
         QueueEntry entry = entryOf(activityId, userId);
         if (entry.status() != QueueEntryStatus.OFFERED) {
@@ -168,13 +195,19 @@ public class QueueService {
 
     @Transactional
     public ActivityQueue done(long activityId, long userId) {
-        queueEntryCoreRepository.lockAllQueues();
+        lockQueuesWhileRunning();
         Activity activity = enabledActivity(activityId);
-        QueueEntry entry = entryOf(activityId, userId);
+        List<QueueEntry> activityEntries = queueEntryCoreRepository.findByActivityId(activityId);
+        QueueEntry entry = activityEntries.stream()
+                .filter(candidate -> candidate.userId() == userId)
+                .findFirst()
+                .orElseThrow(() -> new QueueActionNotAllowedException("You are not in this queue"));
         if (entry.status() != QueueEntryStatus.PLAYING) {
             throw new QueueActionNotAllowedException("You are not playing");
         }
-        playCoreRepository.saveAll(List.of(endPlay(entry, activity, PlayEndReason.DONE, clock.instant())));
+        Instant now = clock.instant();
+        startCooldownIfNobodyWaits(userId, activityId, activityEntries, now);
+        playCoreRepository.saveAll(List.of(endPlay(entry, activity, PlayEndReason.DONE, now)));
         queueEntryCoreRepository.deleteAll(List.of(entry));
         offerFreeSeats();
         return view(activityId);
@@ -182,13 +215,16 @@ public class QueueService {
 
     /**
      * Handles the turn offer that expired first, exactly like a skip. One expiry per transaction keeps it
-     * identical to a player's own skip.
+     * identical to a player's own skip. Does nothing while the queues are paused: deadlines stand still.
      *
-     * @return false when no offer has expired
+     * @return false when no offer has expired, or the queues are paused
      */
     @Transactional
     public boolean expireNextTurnOffer() {
         queueEntryCoreRepository.lockAllQueues();
+        if (queueStateCoreRepository.findPausedSince().isPresent()) {
+            return false;
+        }
         Optional<QueueEntry> expiredOffer = queueEntryCoreRepository.findFirstExpiredOffer(clock.instant());
         expiredOffer.ifPresent(this::skipOffer);
         return expiredOffer.isPresent();
@@ -198,15 +234,163 @@ public class QueueService {
      * Applies an admin change of an activity to the queues. Switching it off ends every play on it (as if
      * the players were kicked) and empties its queue. In every case, free seats are offered again, which
      * covers a capacity increase and offers dropped by the switch-off. Called inside the transaction of the
-     * change, which already took the queue lock as its first database call.
+     * change, which already took the queue lock (and checked the pause) as its first database call.
      */
     @Transactional
     public void applyActivityChange(Activity activity) {
-        queueEntryCoreRepository.lockAllQueues();
+        lockQueuesWhileRunning();
         if (!activity.enabled()) {
             closeQueue(activity);
         }
         offerFreeSeats();
+    }
+
+    /** Pauses every queue from now. Pausing while paused keeps the original pause time. */
+    @Transactional
+    public QueueStatus pause() {
+        queueEntryCoreRepository.lockAllQueues();
+        if (queueStateCoreRepository.findPausedSince().isEmpty()) {
+            queueStateCoreRepository.setPausedSince(clock.instant());
+        }
+        return status();
+    }
+
+    /**
+     * Resumes the queues. Every play start, turn-offer deadline and cooldown end moves later by the time
+     * spent paused, so the pause has no effect on cycles, play time or deadlines. Then free seats are
+     * offered. Resuming while running changes nothing.
+     */
+    @Transactional
+    public QueueStatus resume() {
+        queueEntryCoreRepository.lockAllQueues();
+        Optional<Instant> pausedSince = queueStateCoreRepository.findPausedSince();
+        if (pausedSince.isPresent()) {
+            Duration pauseDuration = Duration.between(pausedSince.orElseThrow(), clock.instant());
+            // Bulk updates first, before any queue entry is loaded in this transaction.
+            queueEntryCoreRepository.shiftTimers(pauseDuration);
+            courtesyCooldownCoreRepository.shiftAll(pauseDuration);
+            queueStateCoreRepository.setPausedSince(null);
+            offerFreeSeats();
+        }
+        return status();
+    }
+
+    /** Admin: removes the player from the queue, whatever their state. A play ends and counts as kicked. */
+    @Transactional
+    public ActivityQueue kick(long activityId, long userId) {
+        lockQueuesWhileRunning();
+        Activity activity = enabledActivity(activityId);
+        QueueEntry entry = queueEntryCoreRepository
+                .findByActivityIdAndUserId(activityId, userId)
+                .orElseThrow(() -> new QueueActionNotAllowedException("That player is not in this queue"));
+        if (entry.status() == QueueEntryStatus.PLAYING) {
+            playCoreRepository.saveAll(List.of(endPlay(entry, activity, PlayEndReason.KICKED, clock.instant())));
+        }
+        queueEntryCoreRepository.deleteAll(List.of(entry));
+        offerFreeSeats();
+        return view(activityId);
+    }
+
+    /** Admin: adds the player at the back of the queue, like a join but ignoring their courtesy cooldown. */
+    @Transactional
+    public ActivityQueue add(long activityId, long userId) {
+        lockQueuesWhileRunning();
+        enabledActivity(activityId);
+        existingUser(userId);
+        List<QueueEntry> activityEntries = queueEntryCoreRepository.findByActivityId(activityId);
+        if (activityEntries.stream().anyMatch(entry -> entry.userId() == userId)) {
+            throw new QueueActionNotAllowedException("That player is already in this queue");
+        }
+        addAtTheBack(activityId, userId, activityEntries);
+        return view(activityId);
+    }
+
+    /**
+     * Admin: the player plays on the activity at once. They take a free seat, or the seat they were
+     * offered there; with no free seat the admin must kick someone first, so an activity never has more
+     * players than seats. A play on another activity ends as a switch (without a courtesy cooldown: the
+     * admin decided).
+     */
+    @Transactional
+    public ActivityQueue setPlaying(long activityId, long userId) {
+        lockQueuesWhileRunning();
+        Activity activity = enabledActivity(activityId);
+        existingUser(userId);
+        List<QueueEntry> activityEntries = queueEntryCoreRepository.findByActivityId(activityId);
+        Optional<QueueEntry> ownEntry = activityEntries.stream()
+                .filter(entry -> entry.userId() == userId)
+                .findFirst();
+        QueueEntryStatus ownStatus = ownEntry.map(QueueEntry::status).orElse(null);
+        if (ownStatus == QueueEntryStatus.PLAYING) {
+            throw new QueueActionNotAllowedException("That player is already playing here");
+        }
+        long takenSeats = activityEntries.stream()
+                .filter(entry -> entry.status() != QueueEntryStatus.WAITING)
+                .count();
+        if (ownStatus != QueueEntryStatus.OFFERED && takenSeats >= activity.capacity()) {
+            throw new QueueActionNotAllowedException("No free seat: kick someone first");
+        }
+        Instant now = clock.instant();
+        endPlayElsewhere(userId, activityId, now, false);
+        QueueEntry playing = ownEntry.map(QueueEntryBuilder::builder)
+                .orElseGet(
+                        () -> QueueEntryBuilder.builder().activityId(activityId).userId(userId))
+                .status(QueueEntryStatus.PLAYING)
+                .playStartedAt(now)
+                .offerExpiresAt(null)
+                .skipCount(0)
+                .build();
+        queueEntryCoreRepository.saveAll(List.of(playing));
+        offerFreeSeats();
+        return view(activityId);
+    }
+
+    private void addAtTheBack(long activityId, long userId, List<QueueEntry> activityEntries) {
+        queueEntryCoreRepository.saveAll(List.of(QueueEntryBuilder.builder()
+                .activityId(activityId)
+                .userId(userId)
+                .status(QueueEntryStatus.WAITING)
+                .position(QueueRules.nextWaitingPosition(activityEntries))
+                .build()));
+        offerFreeSeats();
+    }
+
+    /**
+     * Ends the player's play on another activity than {@code activityId}, if any, recorded as a switch.
+     *
+     * @param courtesyCooldown whether leaving that activity can start a courtesy cooldown (a player's own
+     *     switch can; an admin's decision cannot)
+     * @return whether a play was ended
+     */
+    private boolean endPlayElsewhere(long userId, long activityId, Instant now, boolean courtesyCooldown) {
+        List<QueueEntry> allEntries = queueEntryCoreRepository.findAll();
+        Optional<QueueEntry> playingElsewhere = allEntries.stream()
+                .filter(entry -> entry.userId() == userId
+                        && entry.activityId() != activityId
+                        && entry.status() == QueueEntryStatus.PLAYING)
+                .findFirst();
+        if (playingElsewhere.isEmpty()) {
+            return false;
+        }
+        QueueEntry previous = playingElsewhere.orElseThrow();
+        Activity previousActivity = activityCoreRepository
+                .findById(previous.activityId())
+                .orElseThrow(() -> new ActivityNotFoundException(previous.activityId()));
+        if (courtesyCooldown) {
+            startCooldownIfNobodyWaits(
+                    userId, previous.activityId(), QueueRules.entriesOf(previous.activityId(), allEntries), now);
+        }
+        playCoreRepository.saveAll(List.of(endPlay(previous, previousActivity, PlayEndReason.SWITCHED_ACTIVITY, now)));
+        queueEntryCoreRepository.deleteAll(List.of(previous));
+        return true;
+    }
+
+    // A player leaving an activity nobody is waiting for gets a courtesy cooldown on it (as in v2 and v3).
+    private void startCooldownIfNobodyWaits(
+            long userId, long activityId, List<QueueEntry> activityEntries, Instant now) {
+        if (QueueRules.nobodyWaiting(activityEntries)) {
+            courtesyCooldownCoreRepository.save(userId, activityId, now.plus(courtesyCooldown));
+        }
     }
 
     private void closeQueue(Activity activity) {
@@ -270,10 +454,20 @@ public class QueueService {
                 .orElseThrow(() -> new ActivityNotFoundException(activityId));
     }
 
+    private void existingUser(long userId) {
+        userService.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+    }
+
     private QueueEntry entryOf(long activityId, long userId) {
         return queueEntryCoreRepository
                 .findByActivityIdAndUserId(activityId, userId)
                 .orElseThrow(() -> new QueueActionNotAllowedException("You are not in this queue"));
+    }
+
+    private QueueStatus status() {
+        return QueueStatusBuilder.builder()
+                .pausedSince(queueStateCoreRepository.findPausedSince().orElse(null))
+                .build();
     }
 
     private ActivityQueue view(long activityId) {
@@ -293,6 +487,7 @@ public class QueueService {
         return ActivityQueueBuilder.builder()
                 .activityId(activityId)
                 .now(clock.instant())
+                .pausedSince(queueStateCoreRepository.findPausedSince().orElse(null))
                 .playing(entries.stream()
                         .filter(entry -> entry.status() == QueueEntryStatus.PLAYING)
                         .sorted(Comparator.comparing(QueueEntry::playStartedAt))

@@ -1,6 +1,7 @@
 package com.ass.genericrepositories;
 
 import com.ass.domain.queue.QueueEntry;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -32,4 +33,10 @@ public interface QueueEntryCoreRepository {
     void saveAll(List<QueueEntry> queueEntries);
 
     void deleteAll(List<QueueEntry> queueEntries);
+
+    /**
+     * Moves every play start and turn-offer deadline later by {@code duration}: time spent paused does not
+     * count. A bulk update: call it before loading any entry in the transaction.
+     */
+    void shiftTimers(Duration duration);
 }

@@ -5,6 +5,7 @@ import com.ass.domain.queue.QueueEntryStatus;
 import com.ass.entities.QueueEntryEntity;
 import com.ass.entitymappers.QueueEntryEntityMapper;
 import com.ass.genericrepositories.QueueEntryCoreRepository;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -99,5 +100,10 @@ public class QueueEntryRepositoryImpl implements QueueEntryCoreRepository {
     public void deleteAll(List<QueueEntry> queueEntries) {
         queueEntryRepository.deleteAllByIdInBatch(
                 queueEntries.stream().map(QueueEntry::id).toList());
+    }
+
+    @Override
+    public void shiftTimers(Duration duration) {
+        queueEntryRepository.shiftTimersBySeconds(duration.toNanos() / 1e9);
     }
 }

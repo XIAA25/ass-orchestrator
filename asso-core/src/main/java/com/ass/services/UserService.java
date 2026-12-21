@@ -44,6 +44,11 @@ public class UserService {
         return userCoreRepository.findById(id);
     }
 
+    /** Every user, sorted by username, e.g. for the admin to pick a player. */
+    public List<User> listUsers() {
+        return userCoreRepository.findAll();
+    }
+
     /** One query for many users, e.g. the usernames shown in a queue. */
     public List<User> findAllByIds(Collection<Long> ids) {
         return userCoreRepository.findAllByIds(ids);

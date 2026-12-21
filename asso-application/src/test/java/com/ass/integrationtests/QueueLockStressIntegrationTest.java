@@ -61,6 +61,9 @@ class QueueLockStressIntegrationTest extends AbstractIntegrationTest {
                     + " < a.capacity"
                     + " AND EXISTS (SELECT 1 FROM queue_entry w WHERE w.activity_id = a.id AND w.status = 'WAITING'"
                     + " AND NOT EXISTS (SELECT 1 FROM queue_entry b WHERE b.user_id = w.user_id AND b.status = 'OFFERED'))",
+            "a player has at most one courtesy cooldown per activity",
+            "SELECT count(*) FROM (SELECT user_id, activity_id FROM queue_cooldown"
+                    + " GROUP BY user_id, activity_id HAVING count(*) > 1) cooldown_twice",
             "waiting players of an activity have distinct positions",
             "SELECT count(*) FROM (SELECT activity_id, position FROM queue_entry WHERE status = 'WAITING'"
                     + " GROUP BY activity_id, position HAVING count(*) > 1) same_place",
@@ -99,7 +102,7 @@ class QueueLockStressIntegrationTest extends AbstractIntegrationTest {
         AtomicInteger checks = new AtomicInteger();
         CountDownLatch start = new CountDownLatch(1);
 
-        try (ExecutorService executor = Executors.newFixedThreadPool(PLAYERS + 2)) {
+        try (ExecutorService executor = Executors.newFixedThreadPool(PLAYERS + 3)) {
             List<Future<?>> workers = new ArrayList<>();
             for (long player : players) {
                 workers.add(executor.submit(() -> {
@@ -123,6 +126,45 @@ class QueueLockStressIntegrationTest extends AbstractIntegrationTest {
                     }
                 }));
             }
+            // Admin queue actions and short pauses, racing everything else.
+            workers.add(executor.submit(() -> {
+                awaitQuietly(start);
+                for (int step = 0; step < 300; step++) {
+                    long activityId = activities
+                            .get(ThreadLocalRandom.current().nextInt(activities.size()))
+                            .id();
+                    long player = players.get(ThreadLocalRandom.current().nextInt(players.size()));
+                    int choice = ThreadLocalRandom.current().nextInt(10);
+                    try {
+                        if (choice == 0) {
+                            queueFacade.pause();
+                            queueFacade.resume();
+                            succeeded
+                                    .computeIfAbsent("pause", key -> new AtomicInteger())
+                                    .incrementAndGet();
+                        } else if (choice <= 3) {
+                            queueFacade.kick(activityId, player);
+                            succeeded
+                                    .computeIfAbsent("kick", key -> new AtomicInteger())
+                                    .incrementAndGet();
+                        } else if (choice <= 6) {
+                            queueFacade.add(activityId, player);
+                            succeeded
+                                    .computeIfAbsent("add", key -> new AtomicInteger())
+                                    .incrementAndGet();
+                        } else {
+                            queueFacade.setPlaying(activityId, player);
+                            succeeded
+                                    .computeIfAbsent("set-playing", key -> new AtomicInteger())
+                                    .incrementAndGet();
+                        }
+                    } catch (QueueActionNotAllowedException expected) {
+                        // Not allowed in the current state (paused, not in the queue, no free seat...): fine.
+                    } catch (Throwable failure) {
+                        unexpected.add(failure);
+                    }
+                }
+            }));
             // Background effects that also take the lock: expiries, admin edits, and time moving on.
             workers.add(executor.submit(() -> {
                 awaitQuietly(start);
@@ -143,6 +185,8 @@ class QueueLockStressIntegrationTest extends AbstractIntegrationTest {
                                         .minimumCycleSeconds(
                                                 ThreadLocalRandom.current().nextInt(0, 60))
                                         .build());
+                    } catch (QueueActionNotAllowedException expected) {
+                        // Refused while the admin thread has the queues paused: fine.
                     } catch (Throwable failure) {
                         unexpected.add(failure);
                     }
@@ -167,9 +211,11 @@ class QueueLockStressIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(unexpected).isEmpty();
         assertThat(violations).isEmpty();
-        // Guards against a test that passes because nothing happened.
+        // Guards against a test that passes because nothing happened. "add" and "set-playing" are left out:
+        // under contention they are mostly refused (player already in the queue, no free seat), and
+        // AdminQueueIntegrationTest checks that they work. Here they only have to never break an invariant.
         assertThat(checks.get()).isGreaterThan(10);
-        for (String action : List.of("join", "leave", "accept", "skip", "done", "expire")) {
+        for (String action : List.of("join", "leave", "accept", "skip", "done", "expire", "pause", "kick")) {
             assertThat(succeeded.getOrDefault(action, new AtomicInteger()).get())
                     .as("successful %s actions", action)
                     .isPositive();

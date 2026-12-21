@@ -14,11 +14,12 @@ import com.ass.domain.queue.ActivityOverview;
 import com.ass.domain.queue.ActivityOverviewBuilder;
 import com.ass.domain.queue.ActivityQueue;
 import com.ass.domain.queue.ActivityQueueBuilder;
+import com.ass.domain.queue.QueueStatus;
+import com.ass.domain.queue.QueueStatusBuilder;
 import com.ass.exceptions.ActivityNameAlreadyTakenException;
 import com.ass.exceptions.ActivityNotFoundException;
 import com.ass.exceptions.InvalidActivityException;
 import com.ass.genericrepositories.ActivityCoreRepository;
-import com.ass.genericrepositories.QueueEntryCoreRepository;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -40,9 +41,6 @@ class QueueFacadeImplTest {
 
     @Mock
     private ActivityCoreRepository activityCoreRepository;
-
-    @Mock
-    private QueueEntryCoreRepository queueEntryCoreRepository;
 
     @Mock
     private QueueService queueService;
@@ -87,6 +85,30 @@ class QueueFacadeImplTest {
         assertThat(queueFacadeImpl.accept(1L, 5L)).isSameAs(queue);
         assertThat(queueFacadeImpl.skip(1L, 5L)).isSameAs(queue);
         assertThat(queueFacadeImpl.done(1L, 5L)).isSameAs(queue);
+    }
+
+    @Test
+    void pauseAndAdminActionsDelegateToTheQueueService() {
+        QueueStatus status = QueueStatusBuilder.builder().build();
+        ActivityQueue queue = ActivityQueueBuilder.builder()
+                .activityId(1L)
+                .playing(List.of())
+                .offered(List.of())
+                .waiting(List.of())
+                .build();
+        when(queueService.getStatus()).thenReturn(status);
+        when(queueService.pause()).thenReturn(status);
+        when(queueService.resume()).thenReturn(status);
+        when(queueService.kick(1L, 5L)).thenReturn(queue);
+        when(queueService.add(1L, 5L)).thenReturn(queue);
+        when(queueService.setPlaying(1L, 5L)).thenReturn(queue);
+
+        assertThat(queueFacadeImpl.getStatus()).isSameAs(status);
+        assertThat(queueFacadeImpl.pause()).isSameAs(status);
+        assertThat(queueFacadeImpl.resume()).isSameAs(status);
+        assertThat(queueFacadeImpl.kick(1L, 5L)).isSameAs(queue);
+        assertThat(queueFacadeImpl.add(1L, 5L)).isSameAs(queue);
+        assertThat(queueFacadeImpl.setPlaying(1L, 5L)).isSameAs(queue);
     }
 
     @Test
@@ -166,8 +188,8 @@ class QueueFacadeImplTest {
 
         assertThat(updated).usingRecursiveComparison().isEqualTo(activity(1L, "chunithm", 1, 30, false));
         // The queue lock must come before every read of the transaction (ADR-007).
-        InOrder order = inOrder(queueEntryCoreRepository, activityCoreRepository, queueService);
-        order.verify(queueEntryCoreRepository).lockAllQueues();
+        InOrder order = inOrder(activityCoreRepository, queueService);
+        order.verify(queueService).lockQueuesWhileRunning();
         order.verify(activityCoreRepository).findById(1L);
         order.verify(activityCoreRepository).save(any(Activity.class));
         order.verify(queueService).applyActivityChange(updated);

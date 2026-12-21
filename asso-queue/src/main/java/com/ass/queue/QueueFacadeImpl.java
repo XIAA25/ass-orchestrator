@@ -4,12 +4,12 @@ import com.ass.domain.queue.Activity;
 import com.ass.domain.queue.ActivityBuilder;
 import com.ass.domain.queue.ActivityOverview;
 import com.ass.domain.queue.ActivityQueue;
+import com.ass.domain.queue.QueueStatus;
 import com.ass.exceptions.ActivityNameAlreadyTakenException;
 import com.ass.exceptions.ActivityNotFoundException;
 import com.ass.exceptions.InvalidActivityException;
 import com.ass.facades.QueueFacade;
 import com.ass.genericrepositories.ActivityCoreRepository;
-import com.ass.genericrepositories.QueueEntryCoreRepository;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -25,9 +25,6 @@ public class QueueFacadeImpl implements QueueFacade {
 
     @Autowired
     private ActivityCoreRepository activityCoreRepository;
-
-    @Autowired
-    private QueueEntryCoreRepository queueEntryCoreRepository;
 
     @Autowired
     private QueueService queueService;
@@ -61,10 +58,11 @@ public class QueueFacadeImpl implements QueueFacade {
 
     // One transaction: the change and its effect on the queues commit together. The queue lock comes
     // first, before any read, because switching off or resizing an activity changes queue state (ADR-007).
+    // Like every queue change, an activity edit is refused while the queues are paused.
     @Override
     @Transactional
     public Activity updateActivity(long id, Activity activity) {
-        queueEntryCoreRepository.lockAllQueues();
+        queueService.lockQueuesWhileRunning();
         getActivity(id);
         String name = validate(activity);
         rejectNameTakenByAnotherActivity(name, id);
@@ -107,6 +105,36 @@ public class QueueFacadeImpl implements QueueFacade {
     @Override
     public ActivityQueue done(long activityId, long userId) {
         return queueService.done(activityId, userId);
+    }
+
+    @Override
+    public QueueStatus getStatus() {
+        return queueService.getStatus();
+    }
+
+    @Override
+    public QueueStatus pause() {
+        return queueService.pause();
+    }
+
+    @Override
+    public QueueStatus resume() {
+        return queueService.resume();
+    }
+
+    @Override
+    public ActivityQueue kick(long activityId, long userId) {
+        return queueService.kick(activityId, userId);
+    }
+
+    @Override
+    public ActivityQueue add(long activityId, long userId) {
+        return queueService.add(activityId, userId);
+    }
+
+    @Override
+    public ActivityQueue setPlaying(long activityId, long userId) {
+        return queueService.setPlaying(activityId, userId);
     }
 
     /** Validates the editable fields and returns the trimmed name to store. */

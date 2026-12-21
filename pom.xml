@@ -17,13 +17,14 @@
     <name>ass-orchestrator</name>
     <description>Backend of the Arcade Scheduling System</description>
 
-    <!-- Feature modules (asso-queue, asso-gacha, asso-dinner, asso-achievements) are added
-         in the step that implements them, not before: an empty module has no call path. -->
+    <!-- Feature modules are added in the step that implements them, not before: an empty module has
+         no call path. Still to come: asso-gacha, asso-dinner, asso-achievements. -->
     <modules>
         <module>asso-core</module>
         <module>asso-repository</module>
         <module>asso-security</module>
         <module>asso-rest</module>
+        <module>asso-queue</module>
         <module>asso-application</module>
     </modules>
 
@@ -57,6 +58,11 @@
             <dependency>
                 <groupId>com.ass</groupId>
                 <artifactId>asso-rest</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.ass</groupId>
+                <artifactId>asso-queue</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

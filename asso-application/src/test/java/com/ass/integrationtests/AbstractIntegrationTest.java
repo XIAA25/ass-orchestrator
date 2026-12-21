@@ -4,6 +4,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ass.App;
+import com.ass.domain.user.UserRegistrationBuilder;
+import com.ass.services.UserService;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -42,10 +45,35 @@ public abstract class AbstractIntegrationTest {
     @Autowired
     protected JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private UserService userService;
+
     // Every table a test can write to, in reverse foreign-key order.
     @AfterEach
     void deleteTestData() {
+        jdbcTemplate.update("DELETE FROM queue_activity");
         jdbcTemplate.update("DELETE FROM app_user");
+    }
+
+    /** Creates an admin and returns the access-token cookie of its login. */
+    protected Cookie adminAccessCookie() throws Exception {
+        userService.createAdmin(UserRegistrationBuilder.builder()
+                .username("test-admin")
+                .password("admin-password")
+                .metaGameOptIn(true)
+                .build());
+        return mockMvc.perform(post("/api/authentication/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(credentialsJson("test-admin", "admin-password")))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getCookie("access_token");
+    }
+
+    /** Registers a player and returns the access-token cookie set by the registration. */
+    protected Cookie playerAccessCookie() throws Exception {
+        return registerPlayer("test-player", "player-password").getCookie("access_token");
     }
 
     protected MockHttpServletResponse registerPlayer(String username, String password) throws Exception {

@@ -122,7 +122,7 @@ dependency rules, update [architecture.md](./architecture.md) and its diagrams *
 | Port implementation | `*RepositoryImpl` | asso-repository |
 | Entity mapper | `*EntityMapper` | asso-repository |
 | Exception | `*Exception` | asso-core |
-| REST paths | `/api/{resource}` | asso-rest |
+| REST paths | `/api/{resource}`; admin-only management under `/api/admin/{resource}` (e.g. `/api/admin/activities`) | asso-rest |
 
 ### 4.2 Naming rules
 
@@ -395,6 +395,7 @@ CREATE INDEX ix_gacha_character_image_id ON gacha_character (image_id);
   check-then-insert races when two registrations arrive at the same instant. The application still
   checks first, to return a clear error. The constraint is the safety net, and its violation is
   translated to the same domain exception. Any other `UNIQUE` needs its own recorded decision.
+  Recorded so far: usernames, and activity display names (both case-insensitive, decided 2026-12-21).
 - Table names follow the feature prefixes in [architecture → data ownership](./architecture.md#data-ownership).
 
 ### 15.4 Added for PostgreSQL

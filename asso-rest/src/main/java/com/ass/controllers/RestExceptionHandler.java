@@ -1,9 +1,12 @@
 package com.ass.controllers;
 
+import com.ass.exceptions.ActivityNameAlreadyTakenException;
+import com.ass.exceptions.InvalidActivityException;
 import com.ass.exceptions.InvalidCredentialsException;
 import com.ass.exceptions.InvalidPasswordException;
 import com.ass.exceptions.InvalidTokenException;
 import com.ass.exceptions.InvalidUsernameException;
+import com.ass.exceptions.NotFoundException;
 import com.ass.exceptions.UsernameAlreadyTakenException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -18,7 +21,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class RestExceptionHandler {
 
-    @ExceptionHandler({InvalidUsernameException.class, InvalidPasswordException.class})
+    @ExceptionHandler({InvalidUsernameException.class, InvalidPasswordException.class, InvalidActivityException.class})
     public ProblemDetail handleInvalidInput(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
@@ -28,8 +31,13 @@ public class RestExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, exception.getMessage());
     }
 
-    @ExceptionHandler(UsernameAlreadyTakenException.class)
-    public ProblemDetail handleUsernameAlreadyTaken(UsernameAlreadyTakenException exception) {
+    @ExceptionHandler({UsernameAlreadyTakenException.class, ActivityNameAlreadyTakenException.class})
+    public ProblemDetail handleAlreadyTaken(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    @ExceptionHandler(NotFoundException.class)
+    public ProblemDetail handleNotFound(NotFoundException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 }

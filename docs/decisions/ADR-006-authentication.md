@@ -7,7 +7,7 @@
 ## Context
 
 - Players register and log in with a username and password (as in v2). At registration they opt in
-  or out of the gacha and the achievements.
+  or out of the meta-game: the gacha and the achievements together, as one choice.
 - The dashboard is a separate application. Real-time updates will probably use Server-Sent Events.
   The browser `EventSource` API cannot send custom headers, so credentials must travel in a cookie.
 - The reference project issues HS256 JWTs (Nimbus JOSE + JWT) in HttpOnly cookies flagged
@@ -43,7 +43,7 @@
 
 | Method | Path | Access | Result |
 |--------|------|--------|--------|
-| `POST` | `/api/authentication/register` | public | `201`, cookies set (registering logs you in, as in v2), body = the user. `gachaOptIn` and `achievementsOptIn` are **required**: the player states both choices |
+| `POST` | `/api/authentication/register` | public | `201`, cookies set (registering logs you in, as in v2), body = the user. `metaGameOptIn` (gacha and achievements together) is **required**: the player states the choice |
 | `POST` | `/api/authentication/login` | public | `200`, cookies set, body = the user |
 | `POST` | `/api/authentication/refresh` | refresh cookie | `200`, new cookie pair, body = the user; `401` if missing, invalid or user gone |
 | `POST` | `/api/authentication/logout` | public | `204`, both cookies cleared |
@@ -64,7 +64,7 @@ token, `409` username taken. Login answers unknown username and wrong password w
 ### First admin
 
 On application start, if `ADMIN_USERNAME` and `ADMIN_PASSWORD` are both set and no user with that
-username exists, the orchestrator creates it with role `ADMIN` and both opt-ins on. An existing user
+username exists, the orchestrator creates it with role `ADMIN`, opted in to the meta-game. An existing user
 is never modified. If the variables are absent, startup logs a warning and continues.
 
 ### Endpoint authorization

@@ -14,19 +14,17 @@ class AdminBootstrapIntegrationTest extends AbstractIntegrationTest {
     private AdminBootstrapService adminBootstrapService;
 
     @Test
-    void createsTheAdminOnceWithBothOptIns() {
+    void createsTheAdminOnceOptedInToTheMetaGame() {
         jdbcTemplate.update("DELETE FROM app_user");
 
         adminBootstrapService.ensureAdminExists();
         adminBootstrapService.ensureAdminExists();
 
-        assertThat(jdbcTemplate.queryForList(
-                        "SELECT role, gacha_opt_in, achievements_opt_in FROM app_user WHERE username = 'Root'"))
+        assertThat(jdbcTemplate.queryForList("SELECT role, meta_game_opt_in FROM app_user WHERE username = 'Root'"))
                 .singleElement()
                 .satisfies(row -> {
                     assertThat(row.get("role")).isEqualTo("ADMIN");
-                    assertThat(row.get("gacha_opt_in")).isEqualTo(true);
-                    assertThat(row.get("achievements_opt_in")).isEqualTo(true);
+                    assertThat(row.get("meta_game_opt_in")).isEqualTo(true);
                 });
     }
 

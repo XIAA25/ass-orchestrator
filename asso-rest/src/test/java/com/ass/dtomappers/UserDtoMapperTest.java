@@ -22,16 +22,14 @@ class UserDtoMapperTest {
                         .id(3L)
                         .username("player1")
                         .role(Role.PLAYER)
-                        .gachaOptIn(true)
-                        .achievementsOptIn(false)
+                        .metaGameOptIn(true)
                         .build()))
                 .usingRecursiveComparison()
                 .isEqualTo(UserDtoBuilder.builder()
                         .id(3L)
                         .username("player1")
                         .role("PLAYER")
-                        .gachaOptIn(true)
-                        .achievementsOptIn(false)
+                        .metaGameOptIn(true)
                         .build());
     }
 }

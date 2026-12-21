@@ -38,8 +38,7 @@ class AuthenticationServiceTest {
             .id(7L)
             .username("player1")
             .role(Role.PLAYER)
-            .gachaOptIn(true)
-            .achievementsOptIn(true)
+            .metaGameOptIn(true)
             .build();
 
     private static final IssuedTokens TOKENS = IssuedTokensBuilder.builder()

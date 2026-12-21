@@ -58,9 +58,7 @@ public abstract class AbstractIntegrationTest {
     }
 
     protected static String registrationJson(String username, String password) {
-        return String.format(
-                "{\"username\":\"%s\",\"password\":\"%s\",\"gachaOptIn\":true,\"achievementsOptIn\":false}",
-                username, password);
+        return String.format("{\"username\":\"%s\",\"password\":\"%s\",\"metaGameOptIn\":true}", username, password);
     }
 
     protected static String credentialsJson(String username, String password) {

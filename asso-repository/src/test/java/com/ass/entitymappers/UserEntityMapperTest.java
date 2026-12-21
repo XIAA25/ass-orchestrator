@@ -23,8 +23,7 @@ class UserEntityMapperTest {
                 .username("player1")
                 .passwordHash("hashed")
                 .role(Role.ADMIN)
-                .gachaOptIn(true)
-                .achievementsOptIn(false)
+                .metaGameOptIn(true)
                 .build();
         userEntity.setId(5L);
 
@@ -34,8 +33,7 @@ class UserEntityMapperTest {
                         .id(5L)
                         .username("player1")
                         .role(Role.ADMIN)
-                        .gachaOptIn(true)
-                        .achievementsOptIn(false)
+                        .metaGameOptIn(true)
                         .build());
     }
 
@@ -44,15 +42,13 @@ class UserEntityMapperTest {
         User user = UserBuilder.builder()
                 .username("player1")
                 .role(Role.PLAYER)
-                .gachaOptIn(false)
-                .achievementsOptIn(true)
+                .metaGameOptIn(false)
                 .build();
         UserEntity expected = UserEntity.builder()
                 .username("player1")
                 .passwordHash("hashed")
                 .role(Role.PLAYER)
-                .gachaOptIn(false)
-                .achievementsOptIn(true)
+                .metaGameOptIn(false)
                 .build();
 
         assertThat(userEntityMapper.toEntity(user, "hashed"))

@@ -12,18 +12,15 @@ public record RegistrationRequestDto(
 
         @NotNull @Schema(example = "correct-horse", description = "At least 8 characters, at most 72 bytes")
         String password,
-        // Boolean, not boolean: the player must state both choices. Jackson 3 would also reject a missing
+        // Boolean, not boolean: the player must state the choice. Jackson 3 would also reject a missing
         // primitive with an unhelpful "Failed to read request" instead of a validation error.
-        @NotNull @Schema(example = "true", description = "Take part in the gacha")
-        Boolean gachaOptIn,
-
-        @NotNull @Schema(example = "true", description = "Take part in the achievements")
-        Boolean achievementsOptIn) {
+        @NotNull @Schema(example = "true", description = "Take part in the meta-game: gacha and achievements together")
+        Boolean metaGameOptIn) {
 
     // The generated toString would print the password.
     @Override
     public String toString() {
-        return "RegistrationRequestDto[username=" + username + ", password=(hidden), gachaOptIn=" + gachaOptIn
-                + ", achievementsOptIn=" + achievementsOptIn + "]";
+        return "RegistrationRequestDto[username=" + username + ", password=(hidden), metaGameOptIn=" + metaGameOptIn
+                + "]";
     }
 }

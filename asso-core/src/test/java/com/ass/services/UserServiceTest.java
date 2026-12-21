@@ -57,8 +57,7 @@ class UserServiceTest {
                 .isEqualTo(UserBuilder.builder()
                         .username("player1")
                         .role(Role.PLAYER)
-                        .gachaOptIn(true)
-                        .achievementsOptIn(false)
+                        .metaGameOptIn(true)
                         .build());
     }
 
@@ -139,8 +138,7 @@ class UserServiceTest {
         return UserRegistrationBuilder.builder()
                 .username(username)
                 .password(password)
-                .gachaOptIn(true)
-                .achievementsOptIn(false)
+                .metaGameOptIn(true)
                 .build();
     }
 }

@@ -13,8 +13,7 @@ public class UserEntityMapper {
                 .id(userEntity.getId())
                 .username(userEntity.getUsername())
                 .role(userEntity.getRole())
-                .gachaOptIn(userEntity.isGachaOptIn())
-                .achievementsOptIn(userEntity.isAchievementsOptIn())
+                .metaGameOptIn(userEntity.isMetaGameOptIn())
                 .build();
     }
 
@@ -24,8 +23,7 @@ public class UserEntityMapper {
                 .username(user.username())
                 .passwordHash(passwordHash)
                 .role(user.role())
-                .gachaOptIn(user.gachaOptIn())
-                .achievementsOptIn(user.achievementsOptIn())
+                .metaGameOptIn(user.metaGameOptIn())
                 .build();
         userEntity.setId(user.id());
         return userEntity;

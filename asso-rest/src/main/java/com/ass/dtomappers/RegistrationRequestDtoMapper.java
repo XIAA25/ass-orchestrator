@@ -13,8 +13,7 @@ public class RegistrationRequestDtoMapper {
         return UserRegistrationBuilder.builder()
                 .username(registrationRequestDto.username())
                 .password(registrationRequestDto.password())
-                .gachaOptIn(registrationRequestDto.gachaOptIn())
-                .achievementsOptIn(registrationRequestDto.achievementsOptIn())
+                .metaGameOptIn(registrationRequestDto.metaGameOptIn())
                 .build();
     }
 }

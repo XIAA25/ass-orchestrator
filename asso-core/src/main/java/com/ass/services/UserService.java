@@ -67,8 +67,7 @@ public class UserService {
         User user = UserBuilder.builder()
                 .username(username)
                 .role(role)
-                .gachaOptIn(registration.gachaOptIn())
-                .achievementsOptIn(registration.achievementsOptIn())
+                .metaGameOptIn(registration.metaGameOptIn())
                 .build();
         return userCoreRepository.create(user, passwordEncoder.encode(password));
     }

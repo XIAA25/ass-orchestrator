@@ -7,7 +7,6 @@ import com.ass.genericrepositories.UserCoreRepository;
 import java.util.Optional;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 
@@ -17,7 +16,6 @@ public class UserRepositoryImpl implements UserCoreRepository {
     static final String USERNAME_UNIQUE_INDEX = "ux_app_user_username_lower";
 
     @Autowired
-    @Lazy // https://github.com/spring-projects/spring-data-commons/issues/2319
     private UserRepository userRepository;
 
     @Autowired

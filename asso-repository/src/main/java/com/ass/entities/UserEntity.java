@@ -32,9 +32,6 @@ public class UserEntity extends BaseEntity {
     @Column(name = "role", nullable = false, length = 20)
     private Role role;
 
-    @Column(name = "gacha_opt_in", nullable = false)
-    private boolean gachaOptIn;
-
-    @Column(name = "achievements_opt_in", nullable = false)
-    private boolean achievementsOptIn;
+    @Column(name = "meta_game_opt_in", nullable = false)
+    private boolean metaGameOptIn;
 }

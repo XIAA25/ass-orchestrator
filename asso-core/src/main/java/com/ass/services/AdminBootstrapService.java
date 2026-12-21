@@ -38,8 +38,7 @@ public class AdminBootstrapService {
         userService.createAdmin(UserRegistrationBuilder.builder()
                 .username(adminUsername)
                 .password(adminPassword)
-                .gachaOptIn(true)
-                .achievementsOptIn(true)
+                .metaGameOptIn(true)
                 .build());
         log.info("Admin bootstrap: created admin user '{}'", adminUsername.trim());
     }

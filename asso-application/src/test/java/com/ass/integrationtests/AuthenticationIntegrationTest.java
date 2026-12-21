@@ -27,8 +27,7 @@ class AuthenticationIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.id", notNullValue()))
                 .andExpect(jsonPath("$.username").value("Player1"))
                 .andExpect(jsonPath("$.role").value("PLAYER"))
-                .andExpect(jsonPath("$.gachaOptIn").value(true))
-                .andExpect(jsonPath("$.achievementsOptIn").value(false))
+                .andExpect(jsonPath("$.metaGameOptIn").value(true))
                 .andReturn()
                 .getResponse();
 
@@ -69,7 +68,7 @@ class AuthenticationIntegrationTest extends AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest());
-        // Both opt-in choices are required.
+        // The meta-game choice is required.
         mockMvc.perform(post("/api/authentication/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(credentialsJson("player1", PASSWORD)))

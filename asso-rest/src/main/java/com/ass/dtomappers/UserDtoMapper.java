@@ -14,8 +14,7 @@ public class UserDtoMapper {
                 .id(user.id())
                 .username(user.username())
                 .role(user.role().name())
-                .gachaOptIn(user.gachaOptIn())
-                .achievementsOptIn(user.achievementsOptIn())
+                .metaGameOptIn(user.metaGameOptIn())
                 .build();
     }
 }

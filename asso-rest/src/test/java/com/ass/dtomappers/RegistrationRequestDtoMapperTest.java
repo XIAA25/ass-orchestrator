@@ -20,15 +20,13 @@ class RegistrationRequestDtoMapperTest {
         assertThat(registrationRequestDtoMapper.toDomain(RegistrationRequestDtoBuilder.builder()
                         .username("player1")
                         .password("correct-horse")
-                        .gachaOptIn(false)
-                        .achievementsOptIn(true)
+                        .metaGameOptIn(false)
                         .build()))
                 .usingRecursiveComparison()
                 .isEqualTo(UserRegistrationBuilder.builder()
                         .username("player1")
                         .password("correct-horse")
-                        .gachaOptIn(false)
-                        .achievementsOptIn(true)
+                        .metaGameOptIn(false)
                         .build());
     }
 }

@@ -1,5 +1,6 @@
 package com.ass.security.config;
 
+import com.ass.security.ProblemDetailAccessDeniedHandler;
 import com.ass.security.ProblemDetailAuthenticationEntryPoint;
 import com.ass.security.TokenAuthenticationFilter;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +26,9 @@ public class SecurityConfig {
     @Autowired
     private ProblemDetailAuthenticationEntryPoint problemDetailAuthenticationEntryPoint;
 
+    @Autowired
+    private ProblemDetailAccessDeniedHandler problemDetailAccessDeniedHandler;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -36,8 +40,9 @@ public class SecurityConfig {
                 // Authorization is declared on every endpoint with @PreAuthorize (Java contract, section 10),
                 // and EndpointSecurityIntegrationTest fails when an endpoint forgets it.
                 .authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll())
-                .exceptionHandling(
-                        exceptions -> exceptions.authenticationEntryPoint(problemDetailAuthenticationEntryPoint))
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(problemDetailAuthenticationEntryPoint)
+                        .accessDeniedHandler(problemDetailAccessDeniedHandler))
                 .addFilterBefore(tokenAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

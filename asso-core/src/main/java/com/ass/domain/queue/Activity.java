@@ -1,0 +1,13 @@
+package com.ass.domain.queue;
+
+import io.soabase.recordbuilder.core.RecordBuilder;
+
+/**
+ * Something people queue for (glossary: activity).
+ *
+ * @param capacity how many players take part at the same time
+ * @param minimumCycleSeconds how long a turn must last before it counts as a cycle; 0 counts it immediately
+ * @param enabled "on": visible to players. Activities are never deleted, only switched off.
+ */
+@RecordBuilder
+public record Activity(Long id, String name, int capacity, int minimumCycleSeconds, boolean enabled) {}

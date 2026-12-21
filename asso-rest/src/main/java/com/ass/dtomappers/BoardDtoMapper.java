@@ -28,6 +28,7 @@ public class BoardDtoMapper {
                 .pausedSince(board.pausedSince())
                 .session(board.session() == null ? null : arcadeSessionDtoMapper.toDto(board.session()))
                 .activities(board.activities().stream().map(this::toDto).toList())
+                .maxCatchUpCycles(board.maxCatchUpCycles())
                 .build();
     }
 

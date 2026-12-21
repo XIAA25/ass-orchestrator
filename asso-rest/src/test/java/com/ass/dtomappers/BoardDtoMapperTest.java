@@ -51,6 +51,7 @@ class BoardDtoMapperTest {
                                 .offered(List.of(player(101L, "bob")))
                                 .waiting(List.of(player(102L, "cid"), player(103L, "dan")))
                                 .build()))
+                        .maxCatchUpCycles(1)
                         .build()))
                 .usingRecursiveComparison()
                 .isEqualTo(BoardDtoBuilder.builder()
@@ -69,6 +70,7 @@ class BoardDtoMapperTest {
                                 .offered(List.of(playerDto(101L, "bob")))
                                 .waiting(List.of(playerDto(102L, "cid"), playerDto(103L, "dan")))
                                 .build()))
+                        .maxCatchUpCycles(1)
                         .build());
     }
 

@@ -1,0 +1,178 @@
+# Backend Architecture — ass-orchestrator
+
+> Recorded: 2026-12-21 · Status: target architecture (no code exists yet). Decisions: [ADR-002](./decisions/ADR-002-modular-orchestrator.md), [ADR-003](./decisions/ADR-003-postgresql.md), [ADR-004](./decisions/ADR-004-images-in-database.md), [ADR-005](./decisions/ADR-005-reference-conventions.md)
+
+Update this document **in the same change** whenever module boundaries, facades, ports, data
+ownership or dependency rules change. The same applies to the diagrams.
+
+## Runtime view
+
+```mermaid
+flowchart LR
+    PHONE[Players' phones / host screen] --> DASH[ass-dashboard]
+    DASH -->|HTTP API + real-time channel| ORCH[ass-orchestrator]
+    ORCH --> DB[(PostgreSQL<br/>data + images)]
+    ORCH -.->|optional| DISCORD[Discord API]
+```
+
+All three boxes inside the arcade are started by `docker-compose.yml` at the workspace root.
+
+## Module view
+
+Hexagonal (ports and adapters), as in the reference project. `asso-core` is the centre.
+
+```mermaid
+flowchart TB
+    APP[asso-application<br/>entry point · wiring · Flyway · integration tests]
+    REST[asso-rest<br/>controllers · DTOs · DTO mappers · exception handling]
+    SEC[asso-security<br/>filter chain · tokens · cookies · password hashing]
+    CORE[asso-core<br/>domain records · exceptions · facades · ports · core services]
+    REPO[asso-repository<br/>JPA entities · repositories · persistence port impls]
+    Q[asso-queue]
+    G[asso-gacha]
+    D[asso-dinner]
+    A[asso-achievements]
+
+    APP --> REST & SEC & REPO & Q & G & D & A
+    REST --> CORE
+    SEC --> CORE
+    REPO --> CORE
+    Q --> CORE
+    G --> CORE
+    D --> CORE
+    A --> CORE
+```
+
+An arrow means a Maven dependency. **Only `asso-application` depends on the adapter and feature
+modules**, so that it can wire them together at runtime.
+
+### Allowed Maven dependencies
+
+| Module | May depend on | Must not depend on |
+|--------|---------------|--------------------|
+| `asso-core` | — (Spring, Lombok, RecordBuilder only) | any other `asso-*` module |
+| `asso-repository` | `asso-core` | `asso-rest`, `asso-security`, feature modules |
+| `asso-rest` | `asso-core` | `asso-repository`, `asso-security`, feature modules |
+| `asso-security` | `asso-core` | `asso-rest`, `asso-repository`, feature modules |
+| `asso-queue`, `asso-gacha`, `asso-dinner`, `asso-achievements` | `asso-core` | each other, `asso-rest`, `asso-repository` |
+| `asso-application` | all modules | — |
+
+Maven enforces this: a module cannot import from a module it does not depend on. Do not "fix" a
+compile error by adding a forbidden dependency.
+
+## What lives where
+
+| Module | Contents |
+|--------|----------|
+| `asso-core` | Domain records (`@RecordBuilder`), grouped per feature (`domain/queue`, `domain/gacha`, …). **All** exception classes. Feature **facades**. Persistence ports (`*CoreRepository`) and outbound ports (for example a Discord notifier). Domain events. Cross-cutting services: users, settings, images. |
+| `asso-repository` | JPA entities (extending `BaseEntity`), Spring Data repositories, `*EntityMapper`, `*RepositoryImpl` implementing the `*CoreRepository` ports. No business logic. |
+| `asso-rest` | `*Controller`, `*Dto`, `*DtoMapper`, `@ControllerAdvice` exception handling. No business services. |
+| `asso-security` | Spring Security filter chain, authentication token issuing and validation, auth cookies, the password encoder bean. Implements security ports declared in `asso-core` (as in the reference project). The login controller in `asso-rest` uses those ports, never this module directly. |
+| `asso-<feature>` | The feature's business logic: the facade implementation (`*FacadeImpl`), internal services, state machines, schedulers that belong to the feature (for example turn-offer timeouts in `asso-queue`). |
+| `asso-application` | `App` (the `@SpringBootApplication`), application configuration and profiles, `db/migration/*.sql`, `AbstractIntegrationTest` and integration tests. |
+
+## Feature facades
+
+This is how the reference project's "feature module implements a core port" rule is applied to business
+features.
+
+```
+asso-core     : interface GachaFacade              ← declared here (the contract)
+asso-gacha    : class GachaFacadeImpl implements GachaFacade   ← business logic
+asso-rest     : GachaController uses GachaFacade  ← knows only the interface
+```
+
+- A facade's parameters and return types are **domain records or exceptions from `asso-core`**. A
+  feature module never exposes its own types to callers.
+- A feature module may keep internal types (helpers, calculators) that nobody else sees.
+- Naming: `<Feature>Facade` (core) / `<Feature>FacadeImpl` (feature module). This is **PROPOSED**,
+  because the reference project has no exact equivalent. Its closest analogue is a core port that
+  an HTTP adapter implemented once the capability was extracted.
+
+### Extraction path (when a feature becomes a microservice)
+
+1. Move `asso-gacha` into its own service, exposing an HTTP API.
+2. Create `asso-gacha-integration` in the orchestrator: `HttpGachaFacade implements GachaFacade`.
+3. Swap the dependency in `asso-application`.
+4. Move the feature's tables (see data ownership) and replace domain events with messages or HTTP
+   calls.
+
+`asso-rest` and the other features do not change. This is the reason for the facade boundary.
+
+## Cross-feature communication
+
+Features never depend on each other's modules. They interact in one of two ways, both declared in
+`asso-core`:
+
+| Mechanism | Use when | Example |
+|-----------|----------|---------|
+| **Call another feature's facade** | The caller needs an answer or a guaranteed effect now | Prestige (achievements) grants currency (gacha) |
+| **Domain event** (record in `asso-core`, Spring `ApplicationEventPublisher`) | Notifying a fact that others may react to | `queue` publishes "cycle completed"; `achievements` reacts |
+
+Rules:
+
+- No circular calls. If feature A calls B's facade and B calls A's facade, redesign: use an event, or move the
+  shared concept to `asso-core`.
+- For every event listener, document the transaction phase (`@TransactionalEventListener(AFTER_COMMIT)`
+  or synchronous) **and** what happens if the listener fails: is the reaction lost, retried or
+  recomputable? (reference project rule: do not silently lose work.) Prefer reactions that can be recomputed
+  from durable facts (see [achievements design note](../../docs/product/achievements.md#design-note-proposed-to-validate-when-this-module-is-designed)).
+- **Open:** which feature owns the currency wallet (gacha, or core because both gacha and achievements
+  write to it).
+
+## Data ownership
+
+**PROPOSED** rule added for extractability. The reference project does not have it, because it never planned
+to split its own tables:
+
+- Each feature owns its tables, named with a feature prefix: `queue_*`, `gacha_*`, `dinner_*`,
+  `achievement_*`.
+- Core tables (users, settings, images, …) have no prefix.
+- A feature's tables may have foreign keys to **core** tables (for example a user id). They never have
+  foreign keys to another feature's tables. A cross-feature reference is a plain id column,
+  validated through the owning facade.
+- All tables are still accessed only through `asso-repository` (the reference project layering). A feature
+  uses only its own `*CoreRepository` ports. It never calls another feature's ports.
+
+## Concurrency
+
+v2 kept all state in one in-memory object on a single-threaded async loop. That avoided most races by
+accident. The orchestrator handles requests in parallel and keeps state in the database. Concurrent
+requests (two phones accepting the same turn, double-spending currency on pulls, a timeout firing
+while a player accepts) are a real correctness risk. The Java contract defines the
+[locking rule](./java-contract.md#13-concurrency-and-state-machines).
+
+## Real-time updates (OPEN)
+
+v2 pushed "something changed" to every browser with Server-Sent Events, and the page reloaded. v3
+needs a push channel from orchestrator to dashboard. Candidates: SSE (one-way, simple, automatic
+reconnect) or WebSocket. Linked constraint: the browser `EventSource` API cannot set headers, so if
+SSE is chosen, authentication should use a cookie. See [open questions](../../docs/open-questions.md#architecture).
+
+## Deployment
+
+### Backend image (`ass-orchestrator/Dockerfile`) — target
+
+Multi-stage build modelled on the reference project's, minus its cloud-specific parts:
+
+1. Build stage: `maven:3.9-eclipse-temurin-21`, `mvn clean package -DskipTests`.
+2. Runtime stage: `eclipse-temurin:21-jre` (pinned by digest), non-root user, copy
+   `asso-application/target/*.jar`.
+3. `ENTRYPOINT ["java", "-XX:+ExitOnOutOfMemoryError", "-jar", "/app/app.jar"]`.
+4. Must build on both x86-64 and ARM64 hosts (goal G4).
+
+### Workspace `docker-compose.yml` — target sketch (not final)
+
+```yaml
+services:
+  db:          # postgres:<pinned major>, named volume, healthcheck
+  orchestrator:
+    build: ./ass-orchestrator
+    depends_on: { db: { condition: service_healthy } }
+    environment: # DB URL/credentials, BASE_URL, timezone, Discord token — from .env, never committed
+  dashboard:
+    build: ./ass-dashboard
+    depends_on: [orchestrator]
+```
+
+Secrets (database password, Discord bot token) come from an uncommitted `.env` file.

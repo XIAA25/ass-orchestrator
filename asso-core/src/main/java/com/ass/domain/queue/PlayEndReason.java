@@ -8,5 +8,7 @@ public enum PlayEndReason {
     /** The player accepted a turn offer on another activity (or an admin set them playing there). */
     SWITCHED_ACTIVITY,
     /** An admin kicked the player. */
-    KICKED
+    KICKED,
+    /** The admin ended the session: everyone is kicked out. */
+    SESSION_ENDED
 }

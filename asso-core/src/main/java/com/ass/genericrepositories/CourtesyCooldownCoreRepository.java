@@ -15,4 +15,7 @@ public interface CourtesyCooldownCoreRepository {
 
     /** Moves every cooldown end later by {@code duration}: time spent paused does not count. */
     void shiftAll(Duration duration);
+
+    /** Removes every cooldown, e.g. when a session ends. */
+    void deleteAll();
 }

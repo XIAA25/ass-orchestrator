@@ -17,11 +17,17 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.ResultActions;
 
 class QueueIntegrationTest extends AbstractIntegrationTest {
+
+    @BeforeEach
+    void startTheSession() {
+        startSession();
+    }
 
     @Autowired
     private QueueFacade queueFacade;
@@ -226,6 +232,23 @@ class QueueIntegrationTest extends AbstractIntegrationTest {
                 "SELECT offer_expires_at FROM queue_entry WHERE activity_id = ?", Timestamp.class, maimai);
         assertThat(Duration.between(mutableClock.instant(), expiresAt.toInstant()))
                 .isEqualTo(Duration.ofSeconds(30));
+    }
+
+    @Test
+    void acceptingAnOfferMakesThePlayerEligibleForAFreeSeatTheyWereWaitingFor() throws Exception {
+        long chunithm = activity("chunithm", 1, 0);
+        long maimai = activity("maimai", 1, 0);
+        Cookie alice = player("alice");
+        act(alice, chunithm, "join"); // offered chunithm
+        act(alice, maimai, "join") // maimai is free, but alice already holds an offer: passed over
+                .andExpect(jsonPath("$.offered", empty()))
+                .andExpect(jsonPath("$.waiting[*].username", contains("alice")));
+
+        act(alice, chunithm, "accept"); // alice now plays chunithm and holds no offer
+
+        // Playing elsewhere makes her eligible again: maimai's free seat must be offered to her right away.
+        mockMvc.perform(get(queuePath(maimai)).cookie(alice))
+                .andExpect(jsonPath("$.offered[*].username", contains("alice")));
     }
 
     @Test

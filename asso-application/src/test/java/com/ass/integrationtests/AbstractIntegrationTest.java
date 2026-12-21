@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ass.App;
 import com.ass.domain.user.UserRegistrationBuilder;
+import com.ass.facades.QueueFacade;
 import com.ass.services.UserService;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
@@ -55,6 +56,9 @@ public abstract class AbstractIntegrationTest {
     @Autowired
     private UserService userService;
 
+    @Autowired
+    private QueueFacade queueFacadeForSessions;
+
     @BeforeEach
     void resetClock() {
         mutableClock.reset();
@@ -66,10 +70,16 @@ public abstract class AbstractIntegrationTest {
         jdbcTemplate.update("DELETE FROM queue_play");
         jdbcTemplate.update("DELETE FROM queue_entry");
         jdbcTemplate.update("DELETE FROM queue_cooldown");
+        jdbcTemplate.update("DELETE FROM queue_arcade_session");
         // queue_state keeps its single row: only the pause is reset.
         jdbcTemplate.update("UPDATE queue_state SET paused_since = NULL");
         jdbcTemplate.update("DELETE FROM queue_activity");
         jdbcTemplate.update("DELETE FROM app_user");
+    }
+
+    /** Queue actions only work while a session runs: queue tests start one before each test. */
+    protected void startSession() {
+        queueFacadeForSessions.startSession();
     }
 
     /** Creates an admin and returns the access-token cookie of its login. */

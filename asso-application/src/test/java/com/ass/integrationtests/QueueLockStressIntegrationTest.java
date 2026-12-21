@@ -22,6 +22,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -35,6 +36,11 @@ import org.springframework.beans.factory.annotation.Autowired;
  * evaluates on one consistent snapshot.
  */
 class QueueLockStressIntegrationTest extends AbstractIntegrationTest {
+
+    @BeforeEach
+    void startTheSession() {
+        startSession();
+    }
 
     private static final int PLAYERS = 12;
     private static final int ACTIONS_PER_PLAYER = 120;
@@ -64,6 +70,10 @@ class QueueLockStressIntegrationTest extends AbstractIntegrationTest {
             "a player has at most one courtesy cooldown per activity",
             "SELECT count(*) FROM (SELECT user_id, activity_id FROM queue_cooldown"
                     + " GROUP BY user_id, activity_id HAVING count(*) > 1) cooldown_twice",
+            "no queue entry exists while no session runs, and at most one session runs",
+            "SELECT (CASE WHEN EXISTS (SELECT 1 FROM queue_entry)"
+                    + " AND NOT EXISTS (SELECT 1 FROM queue_arcade_session WHERE ended_at IS NULL) THEN 1 ELSE 0 END)"
+                    + " + (SELECT GREATEST(count(*) - 1, 0) FROM queue_arcade_session WHERE ended_at IS NULL)",
             "waiting players of an activity have distinct positions",
             "SELECT count(*) FROM (SELECT activity_id, position FROM queue_entry WHERE status = 'WAITING'"
                     + " GROUP BY activity_id, position HAVING count(*) > 1) same_place",
@@ -134,20 +144,26 @@ class QueueLockStressIntegrationTest extends AbstractIntegrationTest {
                             .get(ThreadLocalRandom.current().nextInt(activities.size()))
                             .id();
                     long player = players.get(ThreadLocalRandom.current().nextInt(players.size()));
-                    int choice = ThreadLocalRandom.current().nextInt(10);
+                    int choice = ThreadLocalRandom.current().nextInt(20);
                     try {
-                        if (choice == 0) {
+                        if (choice == 19) {
+                            queueFacade.endSession();
+                            queueFacade.startSession();
+                            succeeded
+                                    .computeIfAbsent("session", key -> new AtomicInteger())
+                                    .incrementAndGet();
+                        } else if (choice <= 1) {
                             queueFacade.pause();
                             queueFacade.resume();
                             succeeded
                                     .computeIfAbsent("pause", key -> new AtomicInteger())
                                     .incrementAndGet();
-                        } else if (choice <= 3) {
+                        } else if (choice <= 7) {
                             queueFacade.kick(activityId, player);
                             succeeded
                                     .computeIfAbsent("kick", key -> new AtomicInteger())
                                     .incrementAndGet();
-                        } else if (choice <= 6) {
+                        } else if (choice <= 13) {
                             queueFacade.add(activityId, player);
                             succeeded
                                     .computeIfAbsent("add", key -> new AtomicInteger())
@@ -215,7 +231,7 @@ class QueueLockStressIntegrationTest extends AbstractIntegrationTest {
         // under contention they are mostly refused (player already in the queue, no free seat), and
         // AdminQueueIntegrationTest checks that they work. Here they only have to never break an invariant.
         assertThat(checks.get()).isGreaterThan(10);
-        for (String action : List.of("join", "leave", "accept", "skip", "done", "expire", "pause", "kick")) {
+        for (String action : List.of("join", "leave", "accept", "skip", "done", "expire", "pause", "kick", "session")) {
             assertThat(succeeded.getOrDefault(action, new AtomicInteger()).get())
                     .as("successful %s actions", action)
                     .isPositive();

@@ -9,8 +9,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ass.domain.queue.ActivityBuilder;
 import com.ass.facades.QueueFacade;
+import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,8 +22,8 @@ import org.springframework.test.web.servlet.ResultActions;
 
 /**
  * The fair queue through the API: placement on join (fewest cycles first, ties first-in first-out), forgiven
- * cycles for players far behind the highest count (maximum catch-up 2, the default), catch-up counters and the
- * admin priority.
+ * cycles for players far behind the activity's pace (the highest count reached this session; maximum catch-up 2,
+ * the default), catch-up counters and the admin priority.
  * Activities have one seat and no minimum cycle time, so every play counts.
  */
 class FairQueueIntegrationTest extends AbstractIntegrationTest {
@@ -29,6 +32,8 @@ class FairQueueIntegrationTest extends AbstractIntegrationTest {
     private QueueFacade queueFacade;
 
     private Cookie admin;
+
+    private final Map<String, Player> playersByName = new HashMap<>();
 
     @BeforeEach
     void startTheSessionAndLogInAsAdmin() throws Exception {
@@ -43,14 +48,15 @@ class FairQueueIntegrationTest extends AbstractIntegrationTest {
         Player b = player("bob");
         Player c = player("cid");
         Player d = player("dan");
-        playAlone(a, maimai, 5);
-        playAlone(b, maimai, 5);
-        playAlone(c, maimai, 3);
-        playAlone(d, maimai, 5);
-
+        // All four take turns to 3 cycles each; C leaves to talk; A, B and D take turns to 5.
         startPlaying(a, maimai);
         act(b, maimai, "join").andExpect(status().isOk());
+        act(c, maimai, "join").andExpect(status().isOk());
         act(d, maimai, "join").andExpect(status().isOk());
+        Player playing = playTurns(maimai, a, 12);
+        act(c, maimai, "leave").andExpect(status().isOk());
+        playTurns(maimai, playing, 6);
+
         // C has 3 cycles, the others 5: only 2 behind, so nothing is forgiven, and C goes in front.
         act(c, maimai, "join")
                 .andExpect(status().isOk())
@@ -81,12 +87,10 @@ class FairQueueIntegrationTest extends AbstractIntegrationTest {
         Player a = player("ann");
         Player b = player("bob");
         Player nora = player("nora");
-        playAlone(a, maimai, 5);
-        playAlone(b, maimai, 5);
-
         startPlaying(a, maimai);
         act(b, maimai, "join").andExpect(status().isOk());
-        // Nora has 0, the highest other count is 5: she is counted as 3 (5 - 2), so 3 cycles are forgiven.
+        playTurns(maimai, a, 10); // 5 cycles each; A is on the seat again
+        // Nora has 0, the pace is 5: she is counted as 3 (5 - 2), so 3 cycles are forgiven.
         act(nora, maimai, "join")
                 .andExpect(jsonPath("$.waiting[*].username", contains("nora", "bob")))
                 .andExpect(jsonPath("$.waiting[0].cycles").value(0))
@@ -97,7 +101,7 @@ class FairQueueIntegrationTest extends AbstractIntegrationTest {
         act(nora, maimai, "accept").andExpect(status().isOk());
         act(a, maimai, "join").andExpect(status().isOk()); // 6 cycles, behind B
         act(nora, maimai, "done").andExpect(status().isOk()); // the seat goes to B
-        // Nora counts 1 + 3 = 4: within 2 of the highest (B, 5), so nothing more is forgiven; still in front of A.
+        // Nora counts 1 + 3 = 4: within 2 of the pace (A, 6), so nothing more is forgiven; still in front of A.
         act(nora, maimai, "join")
                 .andExpect(jsonPath("$.waiting[*].username", contains("nora", "ann")))
                 .andExpect(jsonPath("$.waiting[0].cycles").value(1))
@@ -112,16 +116,49 @@ class FairQueueIntegrationTest extends AbstractIntegrationTest {
         Player bob = player("bob");
         Player first = player("first");
         Player second = player("second");
-        playAlone(ann, maimai, 5);
-        playAlone(bob, maimai, 5);
-
         startPlaying(ann, maimai);
         act(bob, maimai, "join").andExpect(status().isOk());
+        playTurns(maimai, ann, 10); // 5 cycles each; Ann is on the seat again
         act(first, maimai, "join").andExpect(status().isOk());
-        // Compared with the highest count (5), not with the first friend's forgiven count (3).
+        // Both are compared with the pace (5): forgiven alike, in their order of arrival.
         act(second, maimai, "join")
                 .andExpect(jsonPath("$.waiting[*].username", contains("first", "second", "bob")))
                 .andExpect(jsonPath("$.waiting[*].forgivenCycles", contains(3, 3, 0)));
+    }
+
+    @Test
+    void playersWhoLeftStillSetThePaceAndGetTheCatchUpWhenTheyComeBack() throws Exception {
+        long maimai = activity("maimai");
+        Player ann = player("ann");
+        Player bob = player("bob");
+        Player cid = player("cid");
+        Player dan = player("dan");
+        startPlaying(ann, maimai);
+        act(bob, maimai, "join").andExpect(status().isOk());
+        playTurns(maimai, ann, 9); // Ann 5, Bob 4 and on the seat
+        act(ann, maimai, "leave").andExpect(status().isOk());
+        act(bob, maimai, "done").andExpect(status().isOk()); // Bob 5
+
+        // Ann and Bob have left. Cid and Dan arrive: measured against the pace (5), not against each other.
+        act(cid, maimai, "join")
+                .andExpect(jsonPath("$.offered[*].username", contains("cid")))
+                .andExpect(jsonPath("$.offered[0].forgivenCycles").value(3));
+        act(cid, maimai, "accept").andExpect(status().isOk());
+        act(dan, maimai, "join")
+                .andExpect(jsonPath("$.waiting[*].username", contains("dan")))
+                .andExpect(jsonPath("$.waiting[0].forgivenCycles").value(3));
+        // Cid and Dan take turns: 4 plays for Cid (count 7), 3 for Dan (count 6), and Dan is on the seat.
+        playTurns(maimai, cid, 7);
+
+        // Ann comes back with 5: behind the pace (7), so she goes in front of Cid. Nothing forgiven: only 2 behind.
+        act(ann, maimai, "join")
+                .andExpect(jsonPath("$.playing[*].username", contains("dan")))
+                .andExpect(jsonPath("$.waiting[*].username", contains("ann", "cid")))
+                .andExpect(jsonPath("$.waiting[0].cycles").value(5))
+                .andExpect(jsonPath("$.waiting[0].forgivenCycles").value(0))
+                .andExpect(jsonPath("$.waiting[0].catchUps").value(1))
+                .andExpect(jsonPath("$.waiting[1].cycles").value(4))
+                .andExpect(jsonPath("$.waiting[1].forgivenCycles").value(3));
     }
 
     @Test
@@ -205,6 +242,29 @@ class FairQueueIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.offered[0].cycles").value(0));
     }
 
+    /**
+     * Players take turns on a one-seat activity, as on a real evening: {@code plays} times, the player on the seat
+     * finishes, the player offered the seat accepts, and the one who finished rejoins.
+     *
+     * @return the player on the seat afterwards
+     */
+    private Player playTurns(long activityId, Player playing, int plays) throws Exception {
+        Player current = playing;
+        for (int play = 0; play < plays; play++) {
+            String next = JsonPath.read(
+                    act(current, activityId, "done")
+                            .andExpect(status().isOk())
+                            .andReturn()
+                            .getResponse()
+                            .getContentAsString(),
+                    "$.offered[0].username");
+            act(playersByName.get(next), activityId, "accept").andExpect(status().isOk());
+            act(current, activityId, "join").andExpect(status().isOk());
+            current = playersByName.get(next);
+        }
+        return current;
+    }
+
     /** The player plays {@code cycles} counted plays on an activity nobody else is on. */
     private void playAlone(Player player, long activityId, int cycles) throws Exception {
         for (int cycle = 0; cycle < cycles; cycle++) {
@@ -233,7 +293,9 @@ class FairQueueIntegrationTest extends AbstractIntegrationTest {
 
     private Player player(String username) throws Exception {
         MockHttpServletResponse registration = registerPlayer(username, "player-password");
-        return new Player(registeredPlayerId(registration), registration.getCookie("access_token"));
+        Player player = new Player(registeredPlayerId(registration), registration.getCookie("access_token"));
+        playersByName.put(username, player);
+        return player;
     }
 
     private ResultActions act(Player player, long activityId, String action) throws Exception {

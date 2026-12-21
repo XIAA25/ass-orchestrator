@@ -12,7 +12,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.OptionalInt;
 import java.util.Set;
 
 /**
@@ -70,17 +69,17 @@ final class QueueRules {
      * this activity this session plus their forgiven cycles.
      *
      * <ol>
-     *   <li>If the player's count is more than {@code maxCatchUpCycles} below the highest count of the other
-     *       players on the activity (playing, holding an offer or waiting), cycles are forgiven to bring it to
-     *       exactly {@code maxCatchUpCycles} below. This bounds a catch-up: someone arriving late gets at most
-     *       that many extra turns before taking turns normally. The highest count, not the lowest: with the
-     *       lowest, players arriving together would compare with each other's forgiven counts, be forgiven
-     *       less and less, and play in reverse order of arrival.
+     *   <li>The activity's <em>pace</em> is the highest fairness count any player reached on it this session,
+     *       whether or not they are on it now. If the player's count is more than {@code maxCatchUpCycles} below
+     *       the pace, cycles are forgiven to bring it to exactly {@code maxCatchUpCycles} below. So a catch-up
+     *       lasts at most that many extra turns, and how much is forgiven depends only on the session so far,
+     *       not on who happens to be at the activity when the player joins.
      *   <li>The player goes in front of the first waiting player with a higher count, but never in front of a
      *       player the admin prioritized. With an equal count they go behind, as in a first-in, first-out queue.
      * </ol>
      *
-     * @param fairnessCounts the fairness count per user id; users without one have 0
+     * @param fairnessCounts every fairness count on this activity this session, by user id, including players who
+     *     are not in its queue now; users without one have 0
      */
     static Placement placeJoiningPlayer(
             long activityId,
@@ -89,13 +88,11 @@ final class QueueRules {
             Map<Long, Integer> fairnessCounts,
             int maxCatchUpCycles) {
         int count = fairnessCounts.getOrDefault(userId, 0);
-        OptionalInt highestOtherCount = activityEntries.stream()
-                .filter(entry -> entry.userId() != userId)
-                .mapToInt(entry -> fairnessCounts.getOrDefault(entry.userId(), 0))
-                .max();
-        int forgivenCyclesAdded = highestOtherCount.isPresent()
-                ? Math.max(0, highestOtherCount.getAsInt() - maxCatchUpCycles - count)
-                : 0;
+        int pace = fairnessCounts.values().stream()
+                .mapToInt(Integer::intValue)
+                .max()
+                .orElse(0);
+        int forgivenCyclesAdded = Math.max(0, pace - maxCatchUpCycles - count);
         int placedCount = count + forgivenCyclesAdded;
 
         List<QueueEntry> waiting = waitingInOrder(activityEntries);

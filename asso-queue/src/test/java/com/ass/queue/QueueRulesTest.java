@@ -190,7 +190,7 @@ class QueueRulesTest {
     }
 
     @Test
-    void aLateArrivalHasCyclesForgivenUpToTheMaximumCatchUpBelowTheHighestCount() {
+    void aLateArrivalHasCyclesForgivenUpToTheMaximumCatchUpBelowThePace() {
         List<QueueEntry> entries = List.of(playing(10L, 1L, 100L), waiting(11L, 1L, 101L, 1));
 
         QueueRules.Placement placement =
@@ -202,20 +202,22 @@ class QueueRulesTest {
     }
 
     @Test
-    void theHighestCountIncludesPlayersWhoPlayOrHoldAnOffer() {
-        // The player on the seat has 10, the one holding an offer 4, the waiting one 3: the highest is 10.
-        List<QueueEntry> entries = List.of(playing(10L, 1L, 100L), offered(11L, 1L, 101L), waiting(12L, 1L, 102L, 1));
+    void playersWhoLeftTheActivityStillSetThePace() {
+        // A (100) and B (101) reached 10 and left. Only C (102, 5 cycles) waits; E (103) joins with 0.
+        List<QueueEntry> entries = List.of(playing(12L, 1L, 104L), waiting(11L, 1L, 102L, 1));
 
         QueueRules.Placement placement =
-                QueueRules.placeJoiningPlayer(1L, 103L, entries, Map.of(100L, 10, 101L, 4, 102L, 3), 2);
+                QueueRules.placeJoiningPlayer(1L, 103L, entries, Map.of(100L, 10, 101L, 10, 102L, 5, 104L, 9), 2);
 
+        // Counted as 8, against the pace of 10: behind C (5), who arrived first.
         assertThat(placement.forgivenCyclesAdded()).isEqualTo(8);
+        assertThat(placement.caughtUp()).isFalse();
+        assertThat(placement.waitingToSave()).extracting(QueueEntry::userId).containsExactly(102L, 103L);
     }
 
     @Test
     void friendsArrivingTogetherAreForgivenAlikeAndKeepTheirOrderOfArrival() {
         // Regulars at 10. N1 (102) already joined and was forgiven 8 (count 8); N2 (103) joins with 0.
-        // Measured against the lowest count (N1's 8), N2 would be forgiven only 6 and go in front of N1.
         List<QueueEntry> entries =
                 List.of(playing(10L, 1L, 100L), waiting(12L, 1L, 102L, 1), waiting(11L, 1L, 101L, 2));
 
@@ -227,10 +229,19 @@ class QueueRulesTest {
     }
 
     @Test
-    void aPlayerAloneOnTheActivityHasNothingForgiven() {
-        QueueRules.Placement placement = QueueRules.placeJoiningPlayer(1L, 100L, List.of(), Map.of(100L, 0), 2);
+    void theFirstPlayerOfTheSessionHasNothingForgiven() {
+        QueueRules.Placement placement = QueueRules.placeJoiningPlayer(1L, 100L, List.of(), Map.of(), 2);
 
         assertThat(placement.forgivenCyclesAdded()).isZero();
+    }
+
+    @Test
+    void thePlayerSettingThePaceHasNothingForgiven() {
+        QueueRules.Placement placement = QueueRules.placeJoiningPlayer(
+                1L, 100L, List.of(waiting(11L, 1L, 101L, 1)), Map.of(100L, 12, 101L, 3), 2);
+
+        assertThat(placement.forgivenCyclesAdded()).isZero();
+        assertThat(placement.waitingToSave()).extracting(QueueEntry::userId).containsExactly(101L, 100L);
     }
 
     @Test

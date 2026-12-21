@@ -158,7 +158,6 @@ dependency rules, update [architecture.md](./architecture.md) and its diagrams *
 | Rule | Pattern |
 |------|---------|
 | Field injection | `@Autowired` on every injected field of a Spring bean |
-| JPA repository injected into a `*RepositoryImpl` | `@Autowired @Lazy //https://github.com/spring-projects/spring-data-commons/issues/2319` |
 | Domain records | `@RecordBuilder public record Foo(...) {}` in `asso-core/**/domain/` |
 | DTOs | `@RecordBuilder public record FooDto(...) {}` in `asso-rest/**/dto/` |
 | Controller endpoints | `@PreAuthorize(...)` on **every** endpoint method, expression inline |
@@ -181,6 +180,11 @@ dependency rules, update [architecture.md](./architecture.md) and its diagrams *
 - Business validation happens at the owning service or facade **write boundary**, before the value
   is built or saved. Check every create and update path. Mappers must be able to rebuild persisted
   data without triggering write-time rules.
+- Records holding a secret (a raw password) override `toString()` to hide it: the generated
+  `toString()` prints every component, and records end up in logs and exception messages.
+- Request DTO fields the client must state explicitly use a boxed type with `@NotNull` (`Boolean`,
+  not `boolean`). Spring Boot 4 uses Jackson 3, which rejects a missing primitive with an unhelpful
+  "Failed to read request" instead of a validation error.
 - Add defensive copies only for a demonstrated mutation boundary. Image bytes are large: do not copy
   them on construction and again on access.
 
@@ -252,6 +256,11 @@ Domain record   ⇄ *DtoMapper    (@Component) ⇄ DTO (@RecordBuilder)
 - `asso-repository` bridges the database and the application. It performs DB operations and returns
   entities, projections or primitives. It does **not** apply business rules, assemble domain
   decisions or combine data from several sources.
+- **Spring Data fragments are switched off** (`JpaConfig`: `repositoryImplementationPostfix`). By
+  default Spring Data treats `UserRepositoryImpl` as a custom implementation of `UserRepository`
+  because of the `Impl` suffix, and routes any method with the same signature back into it: infinite
+  recursion (found in step 1, 2026-12-21). Never re-enable the default postfix. With fragments off, Spring Data
+  repositories are injected into `*RepositoryImpl` with a plain `@Autowired`, like any other bean.
 - Declare JPQL and native SQL with `@Query` / `@Modifying` on the Spring Data `*Repository`.
   `*RepositoryImpl` coordinates those methods. It never builds or runs queries through `EntityManager`.
 - Core services and feature modules map raw data into domain records, combine results and apply all
@@ -269,6 +278,11 @@ Domain record   ⇄ *DtoMapper    (@Component) ⇄ DTO (@RecordBuilder)
   that every endpoint still states its rule explicitly.
 - Admin-only actions (queue kick and priority, settings, base-set upload, moderation, dinner start)
   are `hasRole('ADMIN')`.
+- The URL-level security rule permits every request, so `@PreAuthorize` is the only gate.
+  `EndpointSecurityIntegrationTest` enforces its presence on every `com.ass` endpoint. Do not weaken
+  or bypass that test.
+- Never expose a state-changing `GET`: CSRF protection relies on `SameSite=Lax` cookies, which still
+  travel on cross-site `GET` navigations ([ADR-006](./decisions/ADR-006-authentication.md)).
 - HTTP access control lives at the controller boundary. Business invariants live in the owning core
   service or feature. Examples: "player has opted in to the gacha", "player is not banned", "player
   owns this character before scrapping". Opt-in is enforced in the backend, never only by hiding UI.
@@ -467,11 +481,12 @@ Before designing or implementing:
 
 | reference project rule | Here | Why |
 |----------------|------|-----|
-| Layers, exceptions in core, module dependency direction, naming, annotations, records/builders, BaseEntity, mapping chain, repository/service split, `@Lazy` convention, transactions, exception handling, N+1, testing patterns, self-review, minimal change, pre-change pass | **Kept** | Same mentality, same conventions across projects |
+| Layers, exceptions in core, module dependency direction, naming, annotations, records/builders, BaseEntity, mapping chain, repository/service split, transactions, exception handling, N+1, testing patterns, self-review, minimal change, pre-change pass | **Kept** | Same mentality, same conventions across projects |
 | SQL Server migration template | **Translated** to PostgreSQL | [ADR-003](./decisions/ADR-003-postgresql.md) |
 | "Feature module implements a core port" (feature-module example) | **Extended** into the facade pattern and feature boundaries (2.4) | Business features here are modules, not adapters ([ADR-002](./decisions/ADR-002-modular-orchestrator.md)) |
 | Lock the queue row (CV queue) | **Generalised** into section 13 | Concurrent phones on shared queues and wallets |
 | — | **Added:** table prefixes and data ownership, FK indexes, `@Lob` pitfall, opt-in enforcement, ownership check | Extractability, PostgreSQL specifics, project goals |
 | Cloud-provider identity and infrastructure-as-code rules, model prompts in `.txt`, extraction schema ownership, Thymeleaf template rules, OAuth `state` / cookie-manager rules, thin downstream proxies, raw JWT `Authorization` header | **Dropped** | No such integrations here. Auth mechanism still OPEN. Thin proxies come back if a feature is extracted |
 | Migrations in a separate PR/branch | **Dropped** | Solo project: no review-ordering benefit (decided 2026-12-21) |
+| `@Lazy` on Spring Data repositories injected into `*RepositoryImpl` | **Dropped** | It worked around Spring Data treating `*RepositoryImpl` as a repository fragment; fragments are switched off instead (section 9). Decided 2026-12-21 |
 | No `UNIQUE` constraints | **Kept, with an exception** for identity invariants (usernames) | Application-only uniqueness races (decided 2026-12-21) |

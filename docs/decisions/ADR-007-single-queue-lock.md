@@ -9,10 +9,10 @@
 - Queue state (who waits, who holds a turn offer, who plays) is changed by many phones at the same time,
   by a background task that expires turn offers, and by admins editing activities (switching one off
   ends its plays; changing its capacity changes who gets a seat).
-- Several rules span **more than one activity**: a player holds an offer or plays on at most one
-  activity at a time, and freeing a player can give them a seat elsewhere. A lock per activity row
-  therefore cannot protect these rules: two activities could offer a seat to the same player at the same
-  instant.
+- Several rules span **more than one activity**: a player holds at most one turn offer and plays on
+  at most one activity at a time; accepting an offer while playing elsewhere ends that play (switch);
+  freeing a player can give them a seat elsewhere. A lock per activity row therefore cannot protect these
+  rules: two activities could offer a seat to the same player at the same instant.
 - The scale is small: one arcade, a few dozen players, a few queue actions per second at most.
 - Guillaume asked for a lock that is 100% correct and not over-engineered.
 
@@ -52,6 +52,8 @@
   turned into a no-op, every concurrency test and the stress test failed:
   - 8 players were offered the only seat of a one-seat activity;
   - one player was offered seats on two activities at once;
+  - a play ended twice, once by `done` and once by a simultaneous switch to another activity (re-run
+    after the cross-activity switch was added);
   - Hibernate reported rows changed by another transaction, and PostgreSQL detected a deadlock.
 
   With the lock, the same tests passed on every run.

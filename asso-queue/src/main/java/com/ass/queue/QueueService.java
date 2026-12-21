@@ -63,6 +63,11 @@ public class QueueService {
     @Value("${ass.queue.turn-offer-timeout:120s}")
     private Duration turnOfferTimeout;
 
+    // Shorter, for a player who is playing on another activity: they are standing at that activity, and
+    // the others waiting should not lose two minutes if they ignore the offer.
+    @Value("${ass.queue.cross-activity-turn-offer-timeout:30s}")
+    private Duration crossActivityTurnOfferTimeout;
+
     @Transactional(readOnly = true)
     public List<ActivityOverview> listEnabledActivities() {
         Map<Long, Integer> playingCounts = queueEntryCoreRepository.countPlayingByActivity();
@@ -123,12 +128,29 @@ public class QueueService {
             // The expiry task will process it as a skip, like any other expired offer.
             throw new QueueActionNotAllowedException("Your turn offer has expired");
         }
+        // Accepting while playing elsewhere switches activity: that play ends here, in the same transaction,
+        // so a player never plays on two activities.
+        Optional<QueueEntry> playingElsewhere = queueEntryCoreRepository.findAll().stream()
+                .filter(other -> other.userId() == userId && other.status() == QueueEntryStatus.PLAYING)
+                .findFirst();
+        if (playingElsewhere.isPresent()) {
+            QueueEntry previous = playingElsewhere.orElseThrow();
+            Activity previousActivity = activityCoreRepository
+                    .findById(previous.activityId())
+                    .orElseThrow(() -> new ActivityNotFoundException(previous.activityId()));
+            playCoreRepository.saveAll(
+                    List.of(endPlay(previous, previousActivity, PlayEndReason.SWITCHED_ACTIVITY, now)));
+            queueEntryCoreRepository.deleteAll(List.of(previous));
+        }
         queueEntryCoreRepository.saveAll(List.of(QueueEntryBuilder.builder(entry)
                 .status(QueueEntryStatus.PLAYING)
                 .playStartedAt(now)
                 .offerExpiresAt(null)
                 .skipCount(0)
                 .build()));
+        if (playingElsewhere.isPresent()) {
+            offerFreeSeats(); // the seat freed on the previous activity
+        }
         return view(activityId);
     }
 
@@ -175,7 +197,7 @@ public class QueueService {
     /**
      * Applies an admin change of an activity to the queues. Switching it off ends every play on it (as if
      * the players were kicked) and empties its queue. In every case, free seats are offered again, which
-     * covers a capacity increase and players freed by the switch-off. Called inside the transaction of the
+     * covers a capacity increase and offers dropped by the switch-off. Called inside the transaction of the
      * change, which already took the queue lock as its first database call.
      */
     @Transactional
@@ -203,7 +225,9 @@ public class QueueService {
     private void skipOffer(QueueEntry skipper) {
         List<QueueEntry> allEntries = queueEntryCoreRepository.findAll();
         QueueRules.SkipOutcome outcome = QueueRules.skip(
-                skipper, QueueRules.entriesOf(skipper.activityId(), allEntries), QueueRules.busyUserIds(allEntries));
+                skipper,
+                QueueRules.entriesOf(skipper.activityId(), allEntries),
+                QueueRules.usersHoldingAnOffer(allEntries));
         if (outcome.leavesQueue()) {
             queueEntryCoreRepository.deleteAll(List.of(skipper));
         } else {
@@ -213,10 +237,12 @@ public class QueueService {
     }
 
     private void offerFreeSeats() {
+        Instant now = clock.instant();
         List<QueueEntry> offers = QueueRules.offerFreeSeats(
                 activityCoreRepository.findAllEnabled(),
                 queueEntryCoreRepository.findAll(),
-                clock.instant().plus(turnOfferTimeout));
+                now.plus(turnOfferTimeout),
+                now.plus(crossActivityTurnOfferTimeout));
         if (!offers.isEmpty()) {
             queueEntryCoreRepository.saveAll(offers);
         }

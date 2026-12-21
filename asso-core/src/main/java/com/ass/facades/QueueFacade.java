@@ -36,9 +36,10 @@ public interface QueueFacade {
     /** Leaves while waiting, or declines a turn offer. Not allowed while playing (use done). */
     ActivityQueue leave(long activityId, long userId);
 
+    /** Accepts a turn offer. If the player is playing on another activity, that play ends (switch). */
     ActivityQueue accept(long activityId, long userId);
 
-    /** Skips a turn offer: behind the next waiting player who can play, or out of the queue if nobody can. */
+    /** Skips a turn offer: behind the next waiting player who can take it, or out of the queue if nobody can. */
     ActivityQueue skip(long activityId, long userId);
 
     /** Ends the player's play; it counts as a cycle if it lasted at least the minimum cycle time. */

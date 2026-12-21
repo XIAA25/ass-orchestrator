@@ -23,15 +23,27 @@ final class QueueRules {
 
     private QueueRules() {}
 
-    /** Players holding a turn offer or playing anywhere. They are passed over in other queues but keep their place. */
-    static Set<Long> busyUserIds(List<QueueEntry> allEntries) {
-        Set<Long> busyUserIds = new HashSet<>();
+    /**
+     * Players holding a turn offer anywhere. A player holds at most one offer at a time, so they are passed
+     * over in other queues (keeping their place) until that offer is accepted, skipped or expired.
+     */
+    static Set<Long> usersHoldingAnOffer(List<QueueEntry> allEntries) {
+        return usersWithStatus(allEntries, QueueEntryStatus.OFFERED);
+    }
+
+    /** Players playing anywhere. They can still be offered a seat elsewhere: accepting it switches activity. */
+    static Set<Long> usersPlaying(List<QueueEntry> allEntries) {
+        return usersWithStatus(allEntries, QueueEntryStatus.PLAYING);
+    }
+
+    private static Set<Long> usersWithStatus(List<QueueEntry> allEntries, QueueEntryStatus status) {
+        Set<Long> userIds = new HashSet<>();
         for (QueueEntry entry : allEntries) {
-            if (entry.status() != QueueEntryStatus.WAITING) {
-                busyUserIds.add(entry.userId());
+            if (entry.status() == status) {
+                userIds.add(entry.userId());
             }
         }
-        return busyUserIds;
+        return userIds;
     }
 
     static List<QueueEntry> entriesOf(long activityId, List<QueueEntry> allEntries) {
@@ -57,16 +69,23 @@ final class QueueRules {
     }
 
     /**
-     * Offers every free seat of the given activities to the first waiting players who are not busy
-     * elsewhere. A seat is taken by an OFFERED or PLAYING entry; if an activity has more taken seats than
-     * its capacity (the admin lowered it), nobody is offered a seat until enough are free. Activities are
+     * Offers every free seat of the given activities to the first waiting players who do not already hold
+     * an offer. A seat is taken by an OFFERED or PLAYING entry; if an activity has more taken seats than its
+     * capacity (the admin lowered it), nobody is offered a seat until enough are free. Activities are
      * handled in the given order, so a player waiting on two free activities gets the earlier one.
+     *
+     * <p>A player who is playing on another activity is offered the seat too, with the shorter
+     * cross-activity deadline: accepting it ends their current play.
      *
      * @return the entries that became OFFERED
      */
     static List<QueueEntry> offerFreeSeats(
-            List<Activity> enabledActivities, List<QueueEntry> allEntries, Instant offerExpiresAt) {
-        Set<Long> busyUserIds = busyUserIds(allEntries);
+            List<Activity> enabledActivities,
+            List<QueueEntry> allEntries,
+            Instant offerExpiresAt,
+            Instant crossActivityOfferExpiresAt) {
+        Set<Long> usersHoldingAnOffer = usersHoldingAnOffer(allEntries);
+        Set<Long> usersPlaying = usersPlaying(allEntries);
         List<QueueEntry> offers = new ArrayList<>();
         for (Activity activity : enabledActivities) {
             List<QueueEntry> activityEntries = entriesOf(activity.id(), allEntries);
@@ -78,14 +97,15 @@ final class QueueRules {
                 if (freeSeats <= 0) {
                     break;
                 }
-                if (busyUserIds.contains(waiting.userId())) {
+                if (usersHoldingAnOffer.contains(waiting.userId())) {
                     continue;
                 }
                 offers.add(QueueEntryBuilder.builder(waiting)
                         .status(QueueEntryStatus.OFFERED)
-                        .offerExpiresAt(offerExpiresAt)
+                        .offerExpiresAt(
+                                usersPlaying.contains(waiting.userId()) ? crossActivityOfferExpiresAt : offerExpiresAt)
                         .build());
-                busyUserIds.add(waiting.userId());
+                usersHoldingAnOffer.add(waiting.userId());
                 freeSeats--;
             }
         }
@@ -94,14 +114,14 @@ final class QueueRules {
 
     /**
      * Skipping a turn offer (or letting it expire): the player goes back in line right behind the next
-     * waiting player who can play, with their skip counter increased. If nobody else can play, the player
-     * leaves the queue instead.
+     * waiting player who can be offered the seat (one who does not hold an offer elsewhere), with their
+     * skip counter increased. If nobody else can be offered it, the player leaves the queue instead.
      */
-    static SkipOutcome skip(QueueEntry skipper, List<QueueEntry> activityEntries, Set<Long> busyUserIds) {
+    static SkipOutcome skip(QueueEntry skipper, List<QueueEntry> activityEntries, Set<Long> usersHoldingAnOffer) {
         List<QueueEntry> waiting = waitingInOrder(activityEntries);
         int nextAvailable = -1;
         for (int index = 0; index < waiting.size(); index++) {
-            if (!busyUserIds.contains(waiting.get(index).userId())) {
+            if (!usersHoldingAnOffer.contains(waiting.get(index).userId())) {
                 nextAvailable = index;
                 break;
             }

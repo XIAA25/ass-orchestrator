@@ -145,7 +145,8 @@ while a player accepts) are a real correctness risk. The Java contract defines t
 **Queues: one lock for all queue changes** ([ADR-007](./decisions/ADR-007-single-queue-lock.md)). Every
 transaction that changes queue state first takes a single PostgreSQL advisory lock, so queue changes run
 one after another and each reads fully committed state. A lock per activity would not protect the rules
-that span activities (a player holds a seat on at most one activity). The FIFO rules are pure functions
+that span activities (a player holds at most one offer and plays on at most one activity; accepting an
+offer while playing elsewhere switches activity). The FIFO rules are pure functions
 in `asso-queue`'s `QueueRules`, called by `QueueService` under that lock.
 
 ## Real-time updates (OPEN)

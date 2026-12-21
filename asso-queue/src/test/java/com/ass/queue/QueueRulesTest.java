@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 class QueueRulesTest {
 
     private static final Instant EXPIRES = Instant.parse("2026-12-21T20:02:00Z");
+    private static final Instant CROSS_ACTIVITY_EXPIRES = Instant.parse("2026-12-21T20:00:30Z");
     private static final Activity MAIMAI = activity(1L, 1);
     private static final Activity CHUNITHM = activity(2L, 1);
 
@@ -22,7 +23,7 @@ class QueueRulesTest {
     void aFreeSeatGoesToTheFirstWaitingPlayer() {
         List<QueueEntry> entries = List.of(waiting(11L, 1L, 101L, 2), waiting(10L, 1L, 100L, 1));
 
-        List<QueueEntry> offers = QueueRules.offerFreeSeats(List.of(MAIMAI), entries, EXPIRES);
+        List<QueueEntry> offers = QueueRules.offerFreeSeats(List.of(MAIMAI), entries, EXPIRES, CROSS_ACTIVITY_EXPIRES);
 
         assertThat(offers).singleElement().satisfies(offer -> {
             assertThat(offer.userId()).isEqualTo(100L);
@@ -35,7 +36,8 @@ class QueueRulesTest {
     void noSeatIsOfferedWhenAllAreTaken() {
         List<QueueEntry> entries = List.of(playing(10L, 1L, 100L), waiting(11L, 1L, 101L, 1));
 
-        assertThat(QueueRules.offerFreeSeats(List.of(MAIMAI), entries, EXPIRES)).isEmpty();
+        assertThat(QueueRules.offerFreeSeats(List.of(MAIMAI), entries, EXPIRES, CROSS_ACTIVITY_EXPIRES))
+                .isEmpty();
     }
 
     @Test
@@ -47,7 +49,7 @@ class QueueRulesTest {
                 waiting(12L, 1L, 102L, 2),
                 waiting(13L, 1L, 103L, 3));
 
-        assertThat(QueueRules.offerFreeSeats(List.of(twoSeats), entries, EXPIRES))
+        assertThat(QueueRules.offerFreeSeats(List.of(twoSeats), entries, EXPIRES, CROSS_ACTIVITY_EXPIRES))
                 .extracting(QueueEntry::userId)
                 .containsExactly(101L, 102L);
     }
@@ -57,18 +59,35 @@ class QueueRulesTest {
         Activity loweredToOne = activity(1L, 1);
         List<QueueEntry> entries = List.of(playing(10L, 1L, 100L), playing(11L, 1L, 101L), waiting(12L, 1L, 102L, 1));
 
-        assertThat(QueueRules.offerFreeSeats(List.of(loweredToOne), entries, EXPIRES))
+        assertThat(QueueRules.offerFreeSeats(List.of(loweredToOne), entries, EXPIRES, CROSS_ACTIVITY_EXPIRES))
                 .isEmpty();
     }
 
     @Test
-    void aPlayerBusyElsewhereIsPassedOverButKeepsTheirPlace() {
+    void aPlayerPlayingElsewhereIsOfferedTheSeatWithTheShorterDeadline() {
         List<QueueEntry> entries = List.of(
                 playing(20L, 2L, 100L), // 100 plays chunithm
                 waiting(10L, 1L, 100L, 1),
                 waiting(11L, 1L, 101L, 2));
 
-        List<QueueEntry> offers = QueueRules.offerFreeSeats(List.of(MAIMAI, CHUNITHM), entries, EXPIRES);
+        List<QueueEntry> offers =
+                QueueRules.offerFreeSeats(List.of(MAIMAI, CHUNITHM), entries, EXPIRES, CROSS_ACTIVITY_EXPIRES);
+
+        assertThat(offers).singleElement().satisfies(offer -> {
+            assertThat(offer.userId()).isEqualTo(100L);
+            assertThat(offer.offerExpiresAt()).isEqualTo(CROSS_ACTIVITY_EXPIRES);
+        });
+    }
+
+    @Test
+    void aPlayerHoldingAnOfferElsewhereIsPassedOverButKeepsTheirPlace() {
+        List<QueueEntry> entries = List.of(
+                offered(20L, 2L, 100L), // 100 holds an offer on chunithm
+                waiting(10L, 1L, 100L, 1),
+                waiting(11L, 1L, 101L, 2));
+
+        List<QueueEntry> offers =
+                QueueRules.offerFreeSeats(List.of(MAIMAI, CHUNITHM), entries, EXPIRES, CROSS_ACTIVITY_EXPIRES);
 
         assertThat(offers).extracting(QueueEntry::userId).containsExactly(101L);
         assertThat(QueueRules.waitingInOrder(QueueRules.entriesOf(1L, entries))
@@ -78,18 +97,10 @@ class QueueRulesTest {
     }
 
     @Test
-    void aPlayerHoldingAnOfferElsewhereIsAlsoPassedOver() {
-        List<QueueEntry> entries = List.of(offered(20L, 2L, 100L), waiting(10L, 1L, 100L, 1));
-
-        assertThat(QueueRules.offerFreeSeats(List.of(MAIMAI, CHUNITHM), entries, EXPIRES))
-                .isEmpty();
-    }
-
-    @Test
     void aPlayerWaitingOnTwoFreeActivitiesIsOfferedOnlyOne() {
         List<QueueEntry> entries = List.of(waiting(10L, 1L, 100L, 1), waiting(20L, 2L, 100L, 1));
 
-        assertThat(QueueRules.offerFreeSeats(List.of(MAIMAI, CHUNITHM), entries, EXPIRES))
+        assertThat(QueueRules.offerFreeSeats(List.of(MAIMAI, CHUNITHM), entries, EXPIRES, CROSS_ACTIVITY_EXPIRES))
                 .singleElement()
                 .extracting(QueueEntry::activityId)
                 .isEqualTo(1L);
@@ -113,18 +124,18 @@ class QueueRulesTest {
     }
 
     @Test
-    void skipGoesBehindTheNextPlayerWhoCanPlayNotBehindABusyOne() {
+    void skipGoesBehindTheNextPlayerWhoCanTakeTheSeatNotBehindOneHoldingAnOffer() {
         QueueEntry skipper = offered(10L, 1L, 100L);
         List<QueueEntry> activityEntries = List.of(skipper, waiting(11L, 1L, 101L, 1), waiting(12L, 1L, 102L, 2));
 
-        // 101 is busy on another activity: 102 is the next player who can play.
+        // 101 holds an offer on another activity: 102 is the next player who can take the seat.
         QueueRules.SkipOutcome outcome = QueueRules.skip(skipper, activityEntries, Set.of(100L, 101L));
 
         assertThat(outcome.waitingToSave()).extracting(QueueEntry::userId).containsExactly(101L, 102L, 100L);
     }
 
     @Test
-    void skipWithNobodyElseWhoCanPlayLeavesTheQueue() {
+    void skipWithNobodyElseWhoCanTakeTheSeatLeavesTheQueue() {
         QueueEntry skipper = offered(10L, 1L, 100L);
 
         assertThat(QueueRules.skip(skipper, List.of(skipper), Set.of(100L)).leavesQueue())

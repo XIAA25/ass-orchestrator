@@ -45,9 +45,12 @@ class QueueLockStressIntegrationTest extends AbstractIntegrationTest {
             "a player is in the same queue at most once",
             "SELECT count(*) FROM (SELECT activity_id, user_id FROM queue_entry"
                     + " GROUP BY activity_id, user_id HAVING count(*) > 1) duplicates",
-            "a player holds an offer or plays on at most one activity",
-            "SELECT count(*) FROM (SELECT user_id FROM queue_entry WHERE status <> 'WAITING'"
-                    + " GROUP BY user_id HAVING count(*) > 1) busy_twice",
+            "a player holds at most one turn offer",
+            "SELECT count(*) FROM (SELECT user_id FROM queue_entry WHERE status = 'OFFERED'"
+                    + " GROUP BY user_id HAVING count(*) > 1) offered_twice",
+            "a player plays on at most one activity",
+            "SELECT count(*) FROM (SELECT user_id FROM queue_entry WHERE status = 'PLAYING'"
+                    + " GROUP BY user_id HAVING count(*) > 1) playing_twice",
             "an activity never has more offered + playing players than seats",
             "SELECT count(*) FROM queue_activity a WHERE"
                     + " (SELECT count(*) FROM queue_entry e WHERE e.activity_id = a.id AND e.status <> 'WAITING')"
@@ -57,7 +60,7 @@ class QueueLockStressIntegrationTest extends AbstractIntegrationTest {
                     + " AND (SELECT count(*) FROM queue_entry e WHERE e.activity_id = a.id AND e.status <> 'WAITING')"
                     + " < a.capacity"
                     + " AND EXISTS (SELECT 1 FROM queue_entry w WHERE w.activity_id = a.id AND w.status = 'WAITING'"
-                    + " AND NOT EXISTS (SELECT 1 FROM queue_entry b WHERE b.user_id = w.user_id AND b.status <> 'WAITING'))",
+                    + " AND NOT EXISTS (SELECT 1 FROM queue_entry b WHERE b.user_id = w.user_id AND b.status = 'OFFERED'))",
             "waiting players of an activity have distinct positions",
             "SELECT count(*) FROM (SELECT activity_id, position FROM queue_entry WHERE status = 'WAITING'"
                     + " GROUP BY activity_id, position HAVING count(*) > 1) same_place",

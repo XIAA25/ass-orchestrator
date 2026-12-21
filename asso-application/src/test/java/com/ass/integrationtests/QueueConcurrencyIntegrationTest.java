@@ -110,6 +110,33 @@ class QueueConcurrencyIntegrationTest extends AbstractIntegrationTest {
                 .containsEntry("skip_count", 1);
     }
 
+    @Test
+    void switchingActivityAndFinishingTheCurrentPlayAtOnceEndThatPlayExactlyOnce() throws Exception {
+        // Repeated because the two orders (done first, or switch first) depend on timing.
+        for (int round = 0; round < 10; round++) {
+            long current = activity("current" + round, 1);
+            long next = activity("next" + round, 1);
+            long player = user("player" + round);
+            queueFacade.join(current, player);
+            queueFacade.accept(current, player);
+            queueFacade.join(next, player); // offered while playing: accepting switches
+
+            List<Throwable> failures =
+                    runAtOnce(List.of(() -> queueFacade.done(current, player), () -> queueFacade.accept(next, player)));
+
+            // Done first: a normal accept follows. Switch first: done finds no play and is refused.
+            assertThat(failures)
+                    .filteredOn(failure -> failure != null)
+                    .allSatisfy(failure -> assertThat(failure).isInstanceOf(QueueActionNotAllowedException.class));
+            assertThat(count("SELECT count(*) FROM queue_play WHERE activity_id = " + current))
+                    .isEqualTo(1);
+            assertThat(count("SELECT count(*) FROM queue_entry WHERE status = 'PLAYING' AND user_id = " + player))
+                    .isEqualTo(1);
+            assertThat(count("SELECT count(*) FROM queue_entry WHERE status = 'PLAYING' AND activity_id = " + next))
+                    .isEqualTo(1);
+        }
+    }
+
     /** Runs the tasks at the same moment; returns, per task, the exception it threw or null. */
     private static List<Throwable> runAtOnce(List<Callable<Object>> tasks) throws Exception {
         CountDownLatch start = new CountDownLatch(1);

@@ -13,6 +13,7 @@ import com.ass.domain.queue.ActivityBuilder;
 import com.ass.facades.QueueFacade;
 import com.ass.queue.QueueService;
 import jakarta.servlet.http.Cookie;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -212,35 +213,84 @@ class QueueIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void aPlayerBusyOnAnotherActivityIsPassedOverAndOfferedOnceFree() throws Exception {
+    void aPlayerPlayingElsewhereIsOfferedTheSeatWithTheShorterDeadline() throws Exception {
         long chunithm = activity("chunithm", 1, 0);
         long maimai = activity("maimai", 1, 0);
         Cookie alice = player("alice");
         act(alice, chunithm, "join");
         act(alice, chunithm, "accept");
 
-        act(alice, maimai, "join")
-                .andExpect(jsonPath("$.offered", empty()))
-                .andExpect(jsonPath("$.waiting[*].username", contains("alice")));
+        act(alice, maimai, "join").andExpect(jsonPath("$.offered[*].username", contains("alice")));
 
-        act(alice, chunithm, "done");
-        mockMvc.perform(get(queuePath(maimai)).cookie(alice))
-                .andExpect(jsonPath("$.offered[*].username", contains("alice")));
+        Timestamp expiresAt = jdbcTemplate.queryForObject(
+                "SELECT offer_expires_at FROM queue_entry WHERE activity_id = ?", Timestamp.class, maimai);
+        assertThat(Duration.between(mutableClock.instant(), expiresAt.toInstant()))
+                .isEqualTo(Duration.ofSeconds(30));
     }
 
     @Test
-    void switchingAnActivityOffEndsItsPlaysEmptiesItsQueueAndFreesThePlayers() throws Exception {
+    void acceptingWhilePlayingElsewhereSwitchesActivityAndFreesTheSeat() throws Exception {
+        long chunithm = activity("chunithm", 1, 30);
+        long maimai = activity("maimai", 1, 0);
+        Cookie alice = player("alice");
+        Cookie bob = player("bob");
+        act(alice, chunithm, "join");
+        act(alice, chunithm, "accept");
+        act(bob, chunithm, "join");
+        mutableClock.advance(Duration.ofSeconds(45)); // alice has played 45 s on chunithm
+        act(alice, maimai, "join"); // offered now, with the 30 s cross-activity deadline
+
+        act(alice, maimai, "accept").andExpect(jsonPath("$.playing[*].username", contains("alice")));
+
+        mockMvc.perform(get(queuePath(chunithm)).cookie(bob))
+                .andExpect(jsonPath("$.playing", empty()))
+                .andExpect(jsonPath("$.offered[*].username", contains("bob")));
+        assertThat(plays()).singleElement().satisfies(play -> {
+            assertThat(play.get("end_reason")).isEqualTo("SWITCHED_ACTIVITY");
+            assertThat(play.get("played_seconds")).isEqualTo(45L);
+            assertThat(play.get("counted")).isEqualTo(true);
+        });
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM queue_entry WHERE status = 'PLAYING'", Integer.class))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void anIgnoredCrossActivityOfferExpiresAfterThirtySecondsAndTheCurrentPlayGoesOn() throws Exception {
         long chunithm = activity("chunithm", 1, 0);
-        long maimai = activity("maimai", 1, 30);
+        long maimai = activity("maimai", 1, 0);
+        Cookie alice = player("alice");
+        Cookie bob = player("bob");
+        act(alice, chunithm, "join");
+        act(alice, chunithm, "accept");
+        act(alice, maimai, "join");
+        act(bob, maimai, "join");
+
+        mutableClock.advance(Duration.ofSeconds(29));
+        assertThat(queueService.expireNextTurnOffer()).isFalse();
+        mutableClock.advance(Duration.ofSeconds(1));
+        assertThat(queueService.expireNextTurnOffer()).isTrue();
+
+        mockMvc.perform(get(queuePath(maimai)).cookie(alice))
+                .andExpect(jsonPath("$.offered[*].username", contains("bob")))
+                .andExpect(jsonPath("$.waiting[*].username", contains("alice")));
+        mockMvc.perform(get(queuePath(chunithm)).cookie(alice))
+                .andExpect(jsonPath("$.playing[*].username", contains("alice")));
+    }
+
+    @Test
+    void switchingAnActivityOffEndsItsPlaysEmptiesItsQueueAndDropsItsOffers() throws Exception {
+        long chunithm = activity("chunithm", 1, 0);
+        long maimai = activity("maimai", 2, 30);
         Cookie alice = player("alice");
         Cookie bob = player("bob");
         act(alice, maimai, "join");
         act(alice, maimai, "accept");
-        act(bob, maimai, "join");
-        act(alice, chunithm, "join"); // passed over: alice plays maimai
+        act(bob, maimai, "join"); // offered the second seat
+        act(bob, chunithm, "join"); // passed over: bob already holds an offer on maimai
         mutableClock.advance(Duration.ofSeconds(40));
 
-        queueFacade.updateActivity(maimai, settings("maimai", 1, 30, false));
+        queueFacade.updateActivity(maimai, settings("maimai", 2, 30, false));
 
         assertThat(plays()).singleElement().satisfies(play -> {
             assertThat(play.get("end_reason")).isEqualTo("ACTIVITY_SWITCHED_OFF");
@@ -250,8 +300,8 @@ class QueueIntegrationTest extends AbstractIntegrationTest {
                         "SELECT count(*) FROM queue_entry WHERE activity_id = ?", Integer.class, maimai))
                 .isZero();
         mockMvc.perform(get(queuePath(maimai)).cookie(bob)).andExpect(status().isNotFound());
-        mockMvc.perform(get(queuePath(chunithm)).cookie(alice))
-                .andExpect(jsonPath("$.offered[*].username", contains("alice")));
+        mockMvc.perform(get(queuePath(chunithm)).cookie(bob))
+                .andExpect(jsonPath("$.offered[*].username", contains("bob")));
     }
 
     @Test

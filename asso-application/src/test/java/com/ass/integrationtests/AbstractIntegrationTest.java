@@ -8,9 +8,11 @@ import com.ass.domain.user.UserRegistrationBuilder;
 import com.ass.services.UserService;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -23,6 +25,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @SpringBootTest(classes = App.class)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Import(TestClockConfig.class)
 public abstract class AbstractIntegrationTest {
 
     // One container for the whole test run, shared by every test class; Testcontainers removes it afterwards.
@@ -46,11 +49,21 @@ public abstract class AbstractIntegrationTest {
     protected JdbcTemplate jdbcTemplate;
 
     @Autowired
+    protected MutableClock mutableClock;
+
+    @Autowired
     private UserService userService;
+
+    @BeforeEach
+    void resetClock() {
+        mutableClock.reset();
+    }
 
     // Every table a test can write to, in reverse foreign-key order.
     @AfterEach
     void deleteTestData() {
+        jdbcTemplate.update("DELETE FROM queue_play");
+        jdbcTemplate.update("DELETE FROM queue_entry");
         jdbcTemplate.update("DELETE FROM queue_activity");
         jdbcTemplate.update("DELETE FROM app_user");
     }

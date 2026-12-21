@@ -1,6 +1,6 @@
 # Backend Architecture — ass-orchestrator
 
-> Recorded: 2026-12-21 · Status: implemented so far: `asso-core`, `asso-repository`, `asso-security`, `asso-rest`, `asso-application`, and `asso-queue` (activities, behind `QueueFacade`). The other feature modules are added with their step. Decisions: [ADR-002](./decisions/ADR-002-modular-orchestrator.md), [ADR-003](./decisions/ADR-003-postgresql.md), [ADR-004](./decisions/ADR-004-images-in-database.md), [ADR-005](./decisions/ADR-005-reference-conventions.md)
+> Recorded: 2026-12-21 · Status: implemented so far: `asso-core`, `asso-repository`, `asso-security`, `asso-rest`, `asso-application`, and `asso-queue` (activities and the FIFO queue, behind `QueueFacade`). The other feature modules are added with their step. Decisions: [ADR-002](./decisions/ADR-002-modular-orchestrator.md), [ADR-003](./decisions/ADR-003-postgresql.md), [ADR-004](./decisions/ADR-004-images-in-database.md), [ADR-005](./decisions/ADR-005-reference-conventions.md)
 
 Update this document **in the same change** whenever module boundaries, facades, ports, data
 ownership or dependency rules change. The same applies to the diagrams.
@@ -142,9 +142,16 @@ requests (two phones accepting the same turn, double-spending currency on pulls,
 while a player accepts) are a real correctness risk. The Java contract defines the
 [locking rule](./java-contract.md#13-concurrency-and-state-machines).
 
+**Queues: one lock for all queue changes** ([ADR-007](./decisions/ADR-007-single-queue-lock.md)). Every
+transaction that changes queue state first takes a single PostgreSQL advisory lock, so queue changes run
+one after another and each reads fully committed state. A lock per activity would not protect the rules
+that span activities (a player holds at most one offer and plays on at most one activity; accepting an
+offer while playing elsewhere switches activity). The FIFO rules are pure functions
+in `asso-queue`'s `QueueRules`, called by `QueueService` under that lock.
+
 ## Real-time updates (OPEN)
 
-v2 pushed "something changed" to every browser with Server-Sent Events, and the page reloaded. v3
+v2 pushed "something changed" to every browser with Server-Sent Events, and the page reloaded. The ASS
 needs a push channel from orchestrator to dashboard. Candidates: SSE (one-way, simple, automatic
 reconnect) or WebSocket. Linked constraint: the browser `EventSource` API cannot set headers, so if
 SSE is chosen, authentication should use a cookie. See [open questions](../../docs/open-questions.md#architecture).

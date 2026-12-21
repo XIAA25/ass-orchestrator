@@ -2,14 +2,18 @@ package com.ass.queue;
 
 import com.ass.domain.queue.Activity;
 import com.ass.domain.queue.ActivityBuilder;
+import com.ass.domain.queue.ActivityOverview;
+import com.ass.domain.queue.ActivityQueue;
 import com.ass.exceptions.ActivityNameAlreadyTakenException;
 import com.ass.exceptions.ActivityNotFoundException;
 import com.ass.exceptions.InvalidActivityException;
 import com.ass.facades.QueueFacade;
 import com.ass.genericrepositories.ActivityCoreRepository;
+import com.ass.genericrepositories.QueueEntryCoreRepository;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class QueueFacadeImpl implements QueueFacade {
@@ -22,9 +26,15 @@ public class QueueFacadeImpl implements QueueFacade {
     @Autowired
     private ActivityCoreRepository activityCoreRepository;
 
+    @Autowired
+    private QueueEntryCoreRepository queueEntryCoreRepository;
+
+    @Autowired
+    private QueueService queueService;
+
     @Override
-    public List<Activity> listEnabledActivities() {
-        return activityCoreRepository.findAllEnabled();
+    public List<ActivityOverview> listEnabledActivities() {
+        return queueService.listEnabledActivities();
     }
 
     @Override
@@ -49,18 +59,54 @@ public class QueueFacadeImpl implements QueueFacade {
                 .build());
     }
 
+    // One transaction: the change and its effect on the queues commit together. The queue lock comes
+    // first, before any read, because switching off or resizing an activity changes queue state (ADR-007).
     @Override
+    @Transactional
     public Activity updateActivity(long id, Activity activity) {
+        queueEntryCoreRepository.lockAllQueues();
         getActivity(id);
         String name = validate(activity);
         rejectNameTakenByAnotherActivity(name, id);
-        return activityCoreRepository.save(ActivityBuilder.builder()
+        Activity updated = activityCoreRepository.save(ActivityBuilder.builder()
                 .id(id)
                 .name(name)
                 .capacity(activity.capacity())
                 .minimumCycleSeconds(activity.minimumCycleSeconds())
                 .enabled(activity.enabled())
                 .build());
+        queueService.applyActivityChange(updated);
+        return updated;
+    }
+
+    @Override
+    public ActivityQueue getQueue(long activityId) {
+        return queueService.getQueue(activityId);
+    }
+
+    @Override
+    public ActivityQueue join(long activityId, long userId) {
+        return queueService.join(activityId, userId);
+    }
+
+    @Override
+    public ActivityQueue leave(long activityId, long userId) {
+        return queueService.leave(activityId, userId);
+    }
+
+    @Override
+    public ActivityQueue accept(long activityId, long userId) {
+        return queueService.accept(activityId, userId);
+    }
+
+    @Override
+    public ActivityQueue skip(long activityId, long userId) {
+        return queueService.skip(activityId, userId);
+    }
+
+    @Override
+    public ActivityQueue done(long activityId, long userId) {
+        return queueService.done(activityId, userId);
     }
 
     /** Validates the editable fields and returns the trimmed name to store. */

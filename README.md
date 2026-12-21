@@ -1,7 +1,8 @@
 # ass-orchestrator
 
-Backend of the **Arcade Scheduling System**, a queueing system for home arcades (version 3 of
-[queueing-system-home-arcade-v2](https://github.com/XIAA25/queueing-system-home-arcade-v2)).
+Backend of **the ASS** (Arcade Scheduling System), a queueing system for home arcades. Successor of
+Queueing-System-v3 (private repository), which followed
+[queueing-system-home-arcade-v2](https://github.com/XIAA25/queueing-system-home-arcade-v2).
 
 Java 21 · Spring Boot · Maven multi-module · PostgreSQL · Flyway.
 

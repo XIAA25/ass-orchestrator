@@ -4,6 +4,8 @@ import com.ass.domain.user.User;
 import com.ass.entitymappers.UserEntityMapper;
 import com.ass.exceptions.UsernameAlreadyTakenException;
 import com.ass.genericrepositories.UserCoreRepository;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +26,13 @@ public class UserRepositoryImpl implements UserCoreRepository {
     @Override
     public Optional<User> findById(long id) {
         return userRepository.findById(id).map(userEntityMapper::toDomain);
+    }
+
+    @Override
+    public List<User> findAllByIds(Collection<Long> ids) {
+        return userRepository.findAllById(ids).stream()
+                .map(userEntityMapper::toDomain)
+                .toList();
     }
 
     @Override

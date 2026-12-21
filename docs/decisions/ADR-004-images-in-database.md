@@ -6,7 +6,7 @@
 ## Context
 
 Character images (100–300 in the base set, then growing as players extend the pool) were files in v2
-(`gacha/<rarity>/*.png`). In v3 the database stores them. That gives one thing to back up (the
+(`gacha/<rarity>/*.png`). In the ASS the database stores them. That gives one thing to back up (the
 database volume), no shared file volume between containers, and transactional consistency between a
 character and its image.
 

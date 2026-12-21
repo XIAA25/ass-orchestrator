@@ -9,6 +9,8 @@ import com.ass.exceptions.InvalidUsernameException;
 import com.ass.exceptions.UsernameAlreadyTakenException;
 import com.ass.genericrepositories.UserCoreRepository;
 import java.nio.charset.StandardCharsets;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +42,11 @@ public class UserService {
 
     public Optional<User> findById(long id) {
         return userCoreRepository.findById(id);
+    }
+
+    /** One query for many users, e.g. the usernames shown in a queue. */
+    public List<User> findAllByIds(Collection<Long> ids) {
+        return userCoreRepository.findAllByIds(ids);
     }
 
     public Optional<User> findByUsername(String username) {

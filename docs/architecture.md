@@ -1,6 +1,6 @@
 # Backend Architecture — ass-orchestrator
 
-> Recorded: 2026-12-21 · Status: implemented so far: `asso-core`, `asso-repository`, `asso-security`, `asso-rest`, `asso-application`, and `asso-queue` (activities and the FIFO queue, behind `QueueFacade`). The other feature modules are added with their step. Decisions: [ADR-002](./decisions/ADR-002-modular-orchestrator.md), [ADR-003](./decisions/ADR-003-postgresql.md), [ADR-004](./decisions/ADR-004-images-in-database.md), [ADR-005](./decisions/ADR-005-reference-conventions.md)
+> Recorded: 2026-12-21 · Status: implemented so far: `asso-core`, `asso-repository`, `asso-security`, `asso-rest`, `asso-application`, and `asso-queue` (activities, the FIFO queue, pause, courtesy cooldown and admin queue actions, behind `QueueFacade`). The other feature modules are added with their step. Decisions: [ADR-002](./decisions/ADR-002-modular-orchestrator.md), [ADR-003](./decisions/ADR-003-postgresql.md), [ADR-004](./decisions/ADR-004-images-in-database.md), [ADR-005](./decisions/ADR-005-reference-conventions.md)
 
 Update this document **in the same change** whenever module boundaries, facades, ports, data
 ownership or dependency rules change. The same applies to the diagrams.

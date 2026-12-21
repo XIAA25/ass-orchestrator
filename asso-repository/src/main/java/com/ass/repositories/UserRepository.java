@@ -1,6 +1,7 @@
 package com.ass.repositories;
 
 import com.ass.entities.UserEntity;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -14,4 +15,7 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     @Query("select u.passwordHash from UserEntity u where u.id = :id")
     Optional<String> findPasswordHashById(@Param("id") Long id);
+
+    @Query("select u from UserEntity u order by lower(u.username)")
+    List<UserEntity> findAllOrderByUsername();
 }

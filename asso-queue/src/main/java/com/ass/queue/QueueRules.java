@@ -146,6 +146,14 @@ final class QueueRules {
         return new SkipOutcome(false, renumbered);
     }
 
+    /**
+     * Whether nobody is waiting for the activity. A player leaving such an activity (done, or switching
+     * away) gets a courtesy cooldown on it, so others get a chance to join first.
+     */
+    static boolean nobodyWaiting(List<QueueEntry> activityEntries) {
+        return waitingInOrder(activityEntries).isEmpty();
+    }
+
     /** A play counts as a cycle (and its time counts) only if it lasted at least the minimum cycle time. */
     static boolean countsAsCycle(long playedSeconds, int minimumCycleSeconds) {
         return playedSeconds >= minimumCycleSeconds;

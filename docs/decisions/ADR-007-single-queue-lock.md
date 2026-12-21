@@ -62,4 +62,10 @@
   before its first read.
 - The key 7301001 is reserved for queues. Any other advisory lock in this database must use a different
   key.
-- The global pause (next iteration) changes queue state too, and will take the same lock.
+- **The global pause uses the same lock** (step 2c, 2026-12-21). Every queue-changing action checks
+  the pause right after taking the lock (`QueueService.lockQueuesWhileRunning()`), so once `pause()` has
+  committed, no queue change can commit anymore. Without the lock, 9 joins that had checked "not paused"
+  committed after the pause had taken effect (`noQueueChangeCommitsAfterAPauseHasTakenEffect`). Resume
+  shifts every timer with bulk updates under the same lock.
+- Admin queue actions (kick, add, set-playing) take the lock too. Without it, an admin kick racing the
+  player's own done ended the same play twice.

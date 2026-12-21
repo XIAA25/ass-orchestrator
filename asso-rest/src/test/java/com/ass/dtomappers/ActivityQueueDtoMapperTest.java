@@ -27,10 +27,11 @@ class ActivityQueueDtoMapperTest {
     private ActivityQueueDtoMapper activityQueueDtoMapper;
 
     @Test
-    void toDtoCopiesTheTimeAndEveryListInOrder() {
+    void toDtoCopiesTheTimesAndEveryListInOrder() {
         assertThat(activityQueueDtoMapper.toDto(ActivityQueueBuilder.builder()
                         .activityId(1L)
                         .now(NOW)
+                        .pausedSince(NOW.minusSeconds(60))
                         .playing(List.of(player(100L, "a")))
                         .offered(List.of(player(101L, "b")))
                         .waiting(List.of(player(102L, "c"), player(103L, "d")))
@@ -39,6 +40,7 @@ class ActivityQueueDtoMapperTest {
                 .isEqualTo(ActivityQueueDtoBuilder.builder()
                         .activityId(1L)
                         .now(NOW)
+                        .pausedSince(NOW.minusSeconds(60))
                         .playing(List.of(QueuePlayerDtoBuilder.builder()
                                 .userId(100L)
                                 .username("a")

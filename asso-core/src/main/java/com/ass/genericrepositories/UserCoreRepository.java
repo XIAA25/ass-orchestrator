@@ -11,6 +11,9 @@ public interface UserCoreRepository {
 
     List<User> findAllByIds(Collection<Long> ids);
 
+    /** Every user, sorted by username ignoring case. */
+    List<User> findAll();
+
     Optional<User> findByUsernameIgnoreCase(String username);
 
     Optional<String> findPasswordHashById(long id);

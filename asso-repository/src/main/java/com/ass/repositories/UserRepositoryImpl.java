@@ -36,6 +36,13 @@ public class UserRepositoryImpl implements UserCoreRepository {
     }
 
     @Override
+    public List<User> findAll() {
+        return userRepository.findAllOrderByUsername().stream()
+                .map(userEntityMapper::toDomain)
+                .toList();
+    }
+
+    @Override
     public Optional<User> findByUsernameIgnoreCase(String username) {
         return userRepository.findByUsernameIgnoreCase(username).map(userEntityMapper::toDomain);
     }

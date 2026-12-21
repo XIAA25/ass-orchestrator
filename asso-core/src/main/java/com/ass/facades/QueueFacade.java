@@ -34,6 +34,12 @@ public interface QueueFacade {
     /** The queue of an activity that is on. */
     ActivityQueue getQueue(long activityId);
 
+    /**
+     * Joins the queue at the player's fair place. Their fairness count (cycles on this activity this session, plus
+     * forgiven cycles) is first raised to at most the maximum catch-up behind the activity's pace (the highest
+     * count reached on it this session); they then go in front of the first waiting player with a higher count,
+     * never in front of a prioritized player.
+     */
     ActivityQueue join(long activityId, long userId);
 
     /** Leaves while waiting, or declines a turn offer. Not allowed while playing (use done). */
@@ -62,7 +68,7 @@ public interface QueueFacade {
     /** Admin: removes the player from the activity's queue; a play is ended and recorded as kicked. */
     ActivityQueue kick(long activityId, long userId);
 
-    /** Admin: adds the player at the back of the queue, ignoring their courtesy cooldown. */
+    /** Admin: adds the player to the queue like a join (fair place), ignoring their courtesy cooldown. */
     ActivityQueue add(long activityId, long userId);
 
     /**
@@ -70,6 +76,12 @@ public interface QueueFacade {
      * A play on another activity ends as a switch.
      */
     ActivityQueue setPlaying(long activityId, long userId);
+
+    /**
+     * Admin: moves a waiting player to the front of the queue (behind players already prioritized) for their
+     * next turn. Players who join later are not placed in front of them. Changes no cycles or credit.
+     */
+    ActivityQueue prioritize(long activityId, long userId);
 
     /**
      * Admin: starts a session. Queue actions only work while a session runs. Refused while one already runs.

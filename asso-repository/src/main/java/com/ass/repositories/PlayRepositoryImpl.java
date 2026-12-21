@@ -5,7 +5,9 @@ import com.ass.domain.queue.CycleTotalsBuilder;
 import com.ass.domain.queue.Play;
 import com.ass.entitymappers.PlayEntityMapper;
 import com.ass.genericrepositories.PlayCoreRepository;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
@@ -21,6 +23,15 @@ public class PlayRepositoryImpl implements PlayCoreRepository {
     @Override
     public void saveAll(List<Play> plays) {
         playRepository.saveAll(plays.stream().map(playEntityMapper::toEntity).toList());
+    }
+
+    @Override
+    public Map<Long, Integer> countCountedPlaysPerPlayer(long sessionId, long activityId) {
+        Map<Long, Integer> cycles = new HashMap<>();
+        for (Object[] row : playRepository.countCountedPlaysPerPlayer(sessionId, activityId)) {
+            cycles.put((Long) row[0], ((Long) row[1]).intValue());
+        }
+        return cycles;
     }
 
     @Override

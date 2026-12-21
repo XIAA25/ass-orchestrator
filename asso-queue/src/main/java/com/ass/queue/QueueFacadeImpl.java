@@ -142,6 +142,11 @@ public class QueueFacadeImpl implements QueueFacade {
         return queueService.setPlaying(activityId, userId);
     }
 
+    @Override
+    public ActivityQueue prioritize(long activityId, long userId) {
+        return queueService.prioritize(activityId, userId);
+    }
+
     /** Validates the editable fields and returns the trimmed name to store. */
     private static String validate(Activity activity) {
         String name = activity.name() == null ? "" : activity.name().trim();

@@ -4,11 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ass.domain.queue.Activity;
 import com.ass.domain.queue.ActivityBuilder;
+import com.ass.domain.queue.FairnessCreditBuilder;
 import com.ass.domain.queue.QueueEntry;
 import com.ass.domain.queue.QueueEntryBuilder;
 import com.ass.domain.queue.QueueEntryStatus;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -18,6 +20,7 @@ class QueueRulesTest {
     private static final Instant CROSS_ACTIVITY_EXPIRES = Instant.parse("2026-12-21T20:00:30Z");
     private static final Activity MAIMAI = activity(1L, 1);
     private static final Activity CHUNITHM = activity(2L, 1);
+    private static final int MAX_CATCH_UP = 2;
 
     @Test
     void aFreeSeatGoesToTheFirstWaitingPlayer() {
@@ -146,10 +149,177 @@ class QueueRulesTest {
     }
 
     @Test
-    void joiningGoesToTheBackOfTheQueue() {
-        assertThat(QueueRules.nextWaitingPosition(List.of())).isEqualTo(1);
-        assertThat(QueueRules.nextWaitingPosition(List.of(waiting(10L, 1L, 100L, 4), offered(11L, 1L, 101L))))
-                .isEqualTo(5);
+    void joiningAnEmptyQueueTakesTheFirstPlace() {
+        QueueRules.Placement placement = QueueRules.placeJoiningPlayer(1L, 100L, List.of(), Map.of(), MAX_CATCH_UP);
+
+        assertThat(placement.forgivenCyclesAdded()).isZero();
+        assertThat(placement.caughtUp()).isFalse();
+        assertThat(placement.waitingToSave()).singleElement().satisfies(joined -> {
+            assertThat(joined.id()).isNull();
+            assertThat(joined.userId()).isEqualTo(100L);
+            assertThat(joined.status()).isEqualTo(QueueEntryStatus.WAITING);
+            assertThat(joined.position()).isEqualTo(1);
+        });
+    }
+
+    @Test
+    void joiningWithTheSameCountAsEveryoneGoesToTheBackLikeFirstInFirstOut() {
+        List<QueueEntry> entries =
+                List.of(playing(10L, 1L, 100L), waiting(11L, 1L, 101L, 1), waiting(12L, 1L, 102L, 2));
+
+        QueueRules.Placement placement = QueueRules.placeJoiningPlayer(
+                1L, 103L, entries, Map.of(100L, 3, 101L, 3, 102L, 3, 103L, 3), MAX_CATCH_UP);
+
+        assertThat(placement.caughtUp()).isFalse();
+        assertThat(placement.waitingToSave()).extracting(QueueEntry::userId).containsExactly(101L, 102L, 103L);
+        assertThat(placement.waitingToSave()).extracting(QueueEntry::position).containsExactly(1, 2, 3);
+    }
+
+    @Test
+    void referenceScenarioThePlayerWhoStepsAwayGoesInFrontWithoutForgiveness() {
+        // A (100) plays, B (101) and D (103) wait, all with 5 cycles. C (102) comes back with 3: 2 behind.
+        List<QueueEntry> entries =
+                List.of(playing(10L, 1L, 100L), waiting(11L, 1L, 101L, 1), waiting(13L, 1L, 103L, 2));
+
+        QueueRules.Placement placement =
+                QueueRules.placeJoiningPlayer(1L, 102L, entries, Map.of(100L, 5, 101L, 5, 102L, 3, 103L, 5), 2);
+
+        assertThat(placement.forgivenCyclesAdded()).isZero();
+        assertThat(placement.caughtUp()).isTrue();
+        assertThat(placement.waitingToSave()).extracting(QueueEntry::userId).containsExactly(102L, 101L, 103L);
+    }
+
+    @Test
+    void aLateArrivalHasCyclesForgivenUpToTheMaximumCatchUpBelowThePace() {
+        List<QueueEntry> entries = List.of(playing(10L, 1L, 100L), waiting(11L, 1L, 101L, 1));
+
+        QueueRules.Placement placement =
+                QueueRules.placeJoiningPlayer(1L, 102L, entries, Map.of(100L, 10, 101L, 10), 2);
+
+        assertThat(placement.forgivenCyclesAdded()).isEqualTo(8);
+        assertThat(placement.caughtUp()).isTrue();
+        assertThat(placement.waitingToSave()).extracting(QueueEntry::userId).containsExactly(102L, 101L);
+    }
+
+    @Test
+    void playersWhoLeftTheActivityStillSetThePace() {
+        // A (100) and B (101) reached 10 and left. D (104) plays and C (102) waits, both counted as 8 when they came
+        // back. E (103) joins with 0.
+        List<QueueEntry> entries = List.of(playing(12L, 1L, 104L), waiting(11L, 1L, 102L, 1));
+
+        QueueRules.Placement placement =
+                QueueRules.placeJoiningPlayer(1L, 103L, entries, Map.of(100L, 10, 101L, 10, 102L, 8, 104L, 8), 2);
+
+        // Counted as 8 too, against the pace of 10 set by players who left: equal to C, so behind C.
+        assertThat(placement.forgivenCyclesAdded()).isEqualTo(8);
+        assertThat(placement.caughtUp()).isFalse();
+        assertThat(placement.waitingToSave()).extracting(QueueEntry::userId).containsExactly(102L, 103L);
+    }
+
+    @Test
+    void friendsArrivingTogetherAreForgivenAlikeAndKeepTheirOrderOfArrival() {
+        // Regulars at 10. N1 (102) already joined and was forgiven 8 (count 8); N2 (103) joins with 0.
+        List<QueueEntry> entries =
+                List.of(playing(10L, 1L, 100L), waiting(12L, 1L, 102L, 1), waiting(11L, 1L, 101L, 2));
+
+        QueueRules.Placement placement =
+                QueueRules.placeJoiningPlayer(1L, 103L, entries, Map.of(100L, 10, 101L, 10, 102L, 8), 2);
+
+        assertThat(placement.forgivenCyclesAdded()).isEqualTo(8);
+        assertThat(placement.waitingToSave()).extracting(QueueEntry::userId).containsExactly(102L, 103L, 101L);
+    }
+
+    @Test
+    void thePlayerSettingThePaceHasNothingForgiven() {
+        QueueRules.Placement placement = QueueRules.placeJoiningPlayer(
+                1L, 100L, List.of(waiting(11L, 1L, 101L, 1)), Map.of(100L, 12, 101L, 3), 2);
+
+        assertThat(placement.forgivenCyclesAdded()).isZero();
+        assertThat(placement.waitingToSave()).extracting(QueueEntry::userId).containsExactly(101L, 100L);
+    }
+
+    @Test
+    void aPlayerWhoKeepsLeavingGoesInFrontEachTimeTheyComeBackBehind() {
+        // C (102) comes back three times; A (100) plays and B (101) waits, both with the same count.
+        // Counts are cycles + forgiven: after each return C plays once more and leaves again.
+        record Return(int othersCount, int countOfC, int expectedForgiven) {}
+        for (Return comeBack : List.of(new Return(3, 1, 0), new Return(6, 2, 2), new Return(9, 5, 2))) {
+            List<QueueEntry> entries = List.of(playing(10L, 1L, 100L), waiting(11L, 1L, 101L, 1));
+
+            QueueRules.Placement placement = QueueRules.placeJoiningPlayer(
+                    1L,
+                    102L,
+                    entries,
+                    Map.of(100L, comeBack.othersCount(), 101L, comeBack.othersCount(), 102L, comeBack.countOfC()),
+                    2);
+
+            assertThat(placement.forgivenCyclesAdded()).isEqualTo(comeBack.expectedForgiven());
+            assertThat(placement.caughtUp()).isTrue();
+            assertThat(placement.waitingToSave()).extracting(QueueEntry::userId).containsExactly(102L, 101L);
+        }
+    }
+
+    @Test
+    void aJoiningPlayerNeverGoesInFrontOfAPrioritizedPlayer() {
+        List<QueueEntry> entries = List.of(prioritized(waiting(11L, 1L, 101L, 1)), waiting(12L, 1L, 102L, 2));
+
+        QueueRules.Placement placement =
+                QueueRules.placeJoiningPlayer(1L, 103L, entries, Map.of(101L, 9, 102L, 9, 103L, 8), 2);
+
+        assertThat(placement.waitingToSave()).extracting(QueueEntry::userId).containsExactly(101L, 103L, 102L);
+    }
+
+    @Test
+    void aJoiningPlayerGoesInFrontOfTheFirstWaitingPlayerWithAHigherCount() {
+        // After a skip, 102 (3 cycles) waits behind 101 (9): the joiner with 5 goes in front of 101.
+        List<QueueEntry> entries = List.of(waiting(11L, 1L, 101L, 1), waiting(12L, 1L, 102L, 2));
+
+        QueueRules.Placement placement =
+                QueueRules.placeJoiningPlayer(1L, 103L, entries, Map.of(101L, 9, 102L, 3, 103L, 5), 2);
+
+        assertThat(placement.waitingToSave()).extracting(QueueEntry::userId).containsExactly(103L, 101L, 102L);
+    }
+
+    @Test
+    void fairnessCountsAddForgivenCyclesToCycles() {
+        Map<Long, Integer> counts = QueueRules.fairnessCounts(
+                Map.of(100L, 4, 101L, 7),
+                Map.of(
+                        100L,
+                                FairnessCreditBuilder.builder()
+                                        .userId(100L)
+                                        .forgivenCycles(3)
+                                        .build(),
+                        102L,
+                                FairnessCreditBuilder.builder()
+                                        .userId(102L)
+                                        .forgivenCycles(2)
+                                        .build()));
+
+        assertThat(counts).containsExactlyInAnyOrderEntriesOf(Map.of(100L, 7, 101L, 7, 102L, 2));
+    }
+
+    @Test
+    void prioritizingMovesAWaitingPlayerToTheFrontBehindPlayersAlreadyPrioritized() {
+        QueueEntry target = waiting(13L, 1L, 103L, 3);
+        List<QueueEntry> entries = List.of(
+                prioritized(waiting(11L, 1L, 101L, 1)), waiting(12L, 1L, 102L, 2), target, playing(10L, 1L, 100L));
+
+        List<QueueEntry> reordered = QueueRules.prioritize(target, entries);
+
+        assertThat(reordered).extracting(QueueEntry::userId).containsExactly(101L, 103L, 102L);
+        assertThat(reordered).extracting(QueueEntry::position).containsExactly(1, 2, 3);
+        assertThat(reordered).extracting(QueueEntry::prioritized).containsExactly(true, true, false);
+    }
+
+    @Test
+    void skippingDropsAnAdminPriority() {
+        QueueEntry skipper = prioritized(offered(10L, 1L, 100L));
+
+        QueueRules.SkipOutcome outcome =
+                QueueRules.skip(skipper, List.of(skipper, waiting(11L, 1L, 101L, 1)), Set.of(100L));
+
+        assertThat(outcome.waitingToSave()).extracting(QueueEntry::prioritized).containsExactly(false, false);
     }
 
     @Test
@@ -174,6 +344,10 @@ class QueueRulesTest {
                 .capacity(capacity)
                 .enabled(true)
                 .build();
+    }
+
+    private static QueueEntry prioritized(QueueEntry entry) {
+        return QueueEntryBuilder.builder(entry).prioritized(true).build();
     }
 
     private static QueueEntry waiting(long id, long activityId, long userId, int position) {

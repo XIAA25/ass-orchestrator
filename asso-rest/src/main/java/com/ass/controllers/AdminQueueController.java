@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 // While the queues are paused, every action here except resume is refused (409), like players' actions.
 @RestController
-@Tag(name = "Queue (admin)", description = "Pause and resume the queues, kick, add and set players playing")
+@Tag(name = "Queue (admin)", description = "Pause and resume the queues, kick, add, prioritize and set players playing")
 public class AdminQueueController {
 
     @Autowired
@@ -50,7 +50,7 @@ public class AdminQueueController {
 
     @PostMapping("/api/admin/activities/{activityId}/queue/add/{userId}")
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Add a player at the back of the queue, ignoring their courtesy cooldown")
+    @Operation(summary = "Add a player to the queue like a join (fair place), ignoring their courtesy cooldown")
     public ActivityQueueDto add(@PathVariable long activityId, @PathVariable long userId) {
         return activityQueueDtoMapper.toDto(queueFacade.add(activityId, userId));
     }
@@ -60,5 +60,12 @@ public class AdminQueueController {
     @Operation(summary = "Make a player play now, on a free seat; a play elsewhere ends as a switch")
     public ActivityQueueDto setPlaying(@PathVariable long activityId, @PathVariable long userId) {
         return activityQueueDtoMapper.toDto(queueFacade.setPlaying(activityId, userId));
+    }
+
+    @PostMapping("/api/admin/activities/{activityId}/queue/prioritize/{userId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Move a waiting player to the front of the queue for their next turn")
+    public ActivityQueueDto prioritize(@PathVariable long activityId, @PathVariable long userId) {
+        return activityQueueDtoMapper.toDto(queueFacade.prioritize(activityId, userId));
     }
 }

@@ -1,20 +1,25 @@
 package com.ass.queue;
 
 import com.ass.domain.queue.Activity;
+import com.ass.domain.queue.FairnessCredit;
 import com.ass.domain.queue.QueueEntry;
 import com.ass.domain.queue.QueueEntryBuilder;
 import com.ass.domain.queue.QueueEntryStatus;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
- * The queue rules (FIFO for now) as pure functions over entries already loaded from the database. No I/O
- * and no clock: the caller passes everything in, under the queue lock, and saves what comes back. The
- * fairness algorithm will later replace the ordering part of these rules.
+ * The queue rules as pure functions over entries already loaded from the database. No I/O and no clock: the
+ * caller passes everything in, under the queue lock, and saves what comes back.
+ *
+ * <p>The waiting order is stored (positions). Fairness decides where a player is placed when they join
+ * ({@link #placeJoiningPlayer}); skips and the admin's priority move players afterwards.
  */
 final class QueueRules {
 
@@ -59,13 +64,103 @@ final class QueueRules {
                 .toList();
     }
 
-    /** Position for a player joining at the back of the queue. */
-    static int nextWaitingPosition(List<QueueEntry> activityEntries) {
-        return waitingInOrder(activityEntries).stream()
-                        .mapToInt(QueueEntry::position)
-                        .max()
-                        .orElse(0)
-                + 1;
+    /**
+     * Places a player joining the activity's queue (fair queue). A player's fairness count is their cycles on
+     * this activity this session plus their forgiven cycles.
+     *
+     * <ol>
+     *   <li>The activity's <em>pace</em> is the highest fairness count any player reached on it this session,
+     *       whether or not they are on it now. If the player's count is more than {@code maxCatchUpCycles} below
+     *       the pace, cycles are forgiven to bring it to exactly {@code maxCatchUpCycles} below. So a catch-up
+     *       lasts at most that many extra turns, and how much is forgiven depends only on the session so far,
+     *       not on who happens to be at the activity when the player joins.
+     *   <li>The player goes in front of the first waiting player with a higher count, but never in front of a
+     *       player the admin prioritized. With an equal count they go behind, as in a first-in, first-out queue.
+     * </ol>
+     *
+     * @param fairnessCounts every fairness count on this activity this session, by user id, including players who
+     *     are not in its queue now; users without one have 0
+     */
+    static Placement placeJoiningPlayer(
+            long activityId,
+            long userId,
+            List<QueueEntry> activityEntries,
+            Map<Long, Integer> fairnessCounts,
+            int maxCatchUpCycles) {
+        int count = fairnessCounts.getOrDefault(userId, 0);
+        int pace = fairnessCounts.values().stream()
+                .mapToInt(Integer::intValue)
+                .max()
+                .orElse(0);
+        int forgivenCyclesAdded = Math.max(0, pace - maxCatchUpCycles - count);
+        int placedCount = count + forgivenCyclesAdded;
+
+        List<QueueEntry> waiting = waitingInOrder(activityEntries);
+        int index = firstPlaceAfterPrioritized(waiting);
+        while (index < waiting.size()
+                && fairnessCounts.getOrDefault(waiting.get(index).userId(), 0) <= placedCount) {
+            index++;
+        }
+        boolean caughtUp = index < waiting.size();
+        List<QueueEntry> reordered = new ArrayList<>(waiting);
+        reordered.add(
+                index,
+                QueueEntryBuilder.builder()
+                        .activityId(activityId)
+                        .userId(userId)
+                        .status(QueueEntryStatus.WAITING)
+                        .build());
+        return new Placement(forgivenCyclesAdded, caughtUp, renumbered(reordered));
+    }
+
+    /**
+     * Admin priority: the waiting player moves to the front of the waiting order, behind players already
+     * prioritized, and is marked prioritized.
+     *
+     * @return every waiting entry of the activity with its new position
+     */
+    static List<QueueEntry> prioritize(QueueEntry waitingEntry, List<QueueEntry> activityEntries) {
+        List<QueueEntry> others = waitingInOrder(activityEntries).stream()
+                .filter(entry -> !entry.id().equals(waitingEntry.id()))
+                .toList();
+        int index = firstPlaceAfterPrioritized(others);
+        List<QueueEntry> reordered = new ArrayList<>(others);
+        reordered.add(
+                index, QueueEntryBuilder.builder(waitingEntry).prioritized(true).build());
+        return renumbered(reordered);
+    }
+
+    /**
+     * Each player's fairness count on one activity in one session: cycles plus forgiven cycles, by user id.
+     * Players with neither are absent (their count is 0).
+     */
+    static Map<Long, Integer> fairnessCounts(Map<Long, Integer> cycles, Map<Long, FairnessCredit> credits) {
+        Map<Long, Integer> counts = new HashMap<>(cycles);
+        for (FairnessCredit credit : credits.values()) {
+            counts.merge(credit.userId(), credit.forgivenCycles(), Integer::sum);
+        }
+        return counts;
+    }
+
+    // The place right behind the last prioritized waiting player (0 when there is none).
+    private static int firstPlaceAfterPrioritized(List<QueueEntry> waiting) {
+        int place = 0;
+        for (int index = 0; index < waiting.size(); index++) {
+            if (waiting.get(index).prioritized()) {
+                place = index + 1;
+            }
+        }
+        return place;
+    }
+
+    private static List<QueueEntry> renumbered(List<QueueEntry> waitingInNewOrder) {
+        List<QueueEntry> renumbered = new ArrayList<>();
+        for (int index = 0; index < waitingInNewOrder.size(); index++) {
+            renumbered.add(QueueEntryBuilder.builder(waitingInNewOrder.get(index))
+                    .position(index + 1)
+                    .build());
+        }
+        return renumbered;
     }
 
     /**
@@ -115,7 +210,8 @@ final class QueueRules {
     /**
      * Skipping a turn offer (or letting it expire): the player goes back in line right behind the next
      * waiting player who can be offered the seat (one who does not hold an offer elsewhere), with their
-     * skip counter increased. If nobody else can be offered it, the player leaves the queue instead.
+     * skip counter increased and an admin priority dropped (it was for that turn). If nobody else can be
+     * offered it, the player leaves the queue instead.
      */
     static SkipOutcome skip(QueueEntry skipper, List<QueueEntry> activityEntries, Set<Long> usersHoldingAnOffer) {
         List<QueueEntry> waiting = waitingInOrder(activityEntries);
@@ -135,15 +231,10 @@ final class QueueRules {
                 QueueEntryBuilder.builder(skipper)
                         .status(QueueEntryStatus.WAITING)
                         .skipCount(skipper.skipCount() + 1)
+                        .prioritized(false)
                         .offerExpiresAt(null)
                         .build());
-        List<QueueEntry> renumbered = new ArrayList<>();
-        for (int index = 0; index < reordered.size(); index++) {
-            renumbered.add(QueueEntryBuilder.builder(reordered.get(index))
-                    .position(index + 1)
-                    .build());
-        }
-        return new SkipOutcome(false, renumbered);
+        return new SkipOutcome(false, renumbered(reordered));
     }
 
     /**
@@ -158,6 +249,13 @@ final class QueueRules {
     static boolean countsAsCycle(long playedSeconds, int minimumCycleSeconds) {
         return playedSeconds >= minimumCycleSeconds;
     }
+
+    /**
+     * @param forgivenCyclesAdded cycles to add to the joining player's forgiven cycles (0 when none)
+     * @param caughtUp the player was placed in front of at least one waiting player: one more catch-up
+     * @param waitingToSave every waiting entry of the activity with its new position, the new one (no id) included
+     */
+    record Placement(int forgivenCyclesAdded, boolean caughtUp, List<QueueEntry> waitingToSave) {}
 
     /**
      * @param leavesQueue the skipper leaves the queue because nobody else can play

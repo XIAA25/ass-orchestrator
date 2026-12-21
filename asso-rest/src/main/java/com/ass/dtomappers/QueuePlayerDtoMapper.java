@@ -16,6 +16,10 @@ public class QueuePlayerDtoMapper {
                 .skipCount(queuePlayer.skipCount())
                 .offerExpiresAt(queuePlayer.offerExpiresAt())
                 .playStartedAt(queuePlayer.playStartedAt())
+                .cycles(queuePlayer.cycles())
+                .forgivenCycles(queuePlayer.forgivenCycles())
+                .catchUps(queuePlayer.catchUps())
+                .prioritized(queuePlayer.prioritized())
                 .build();
     }
 }

@@ -47,41 +47,60 @@ class QueueLockStressIntegrationTest extends AbstractIntegrationTest {
     private static final String[] PLAYER_ACTIONS = {"join", "join", "leave", "accept", "accept", "skip", "done"};
 
     /** Each query counts violations of one invariant; all must stay 0. */
-    private static final Map<String, String> INVARIANTS = Map.of(
-            "a player is in the same queue at most once",
-            "SELECT count(*) FROM (SELECT activity_id, user_id FROM queue_entry"
-                    + " GROUP BY activity_id, user_id HAVING count(*) > 1) duplicates",
-            "a player holds at most one turn offer",
-            "SELECT count(*) FROM (SELECT user_id FROM queue_entry WHERE status = 'OFFERED'"
-                    + " GROUP BY user_id HAVING count(*) > 1) offered_twice",
-            "a player plays on at most one activity",
-            "SELECT count(*) FROM (SELECT user_id FROM queue_entry WHERE status = 'PLAYING'"
-                    + " GROUP BY user_id HAVING count(*) > 1) playing_twice",
-            "an activity never has more offered + playing players than seats",
-            "SELECT count(*) FROM queue_activity a WHERE"
-                    + " (SELECT count(*) FROM queue_entry e WHERE e.activity_id = a.id AND e.status <> 'WAITING')"
-                    + " > a.capacity",
-            "no seat stays free while a player who could take it is waiting",
-            "SELECT count(*) FROM queue_activity a WHERE a.enabled"
-                    + " AND (SELECT count(*) FROM queue_entry e WHERE e.activity_id = a.id AND e.status <> 'WAITING')"
-                    + " < a.capacity"
-                    + " AND EXISTS (SELECT 1 FROM queue_entry w WHERE w.activity_id = a.id AND w.status = 'WAITING'"
-                    + " AND NOT EXISTS (SELECT 1 FROM queue_entry b WHERE b.user_id = w.user_id AND b.status = 'OFFERED'))",
-            "a player has at most one courtesy cooldown per activity",
-            "SELECT count(*) FROM (SELECT user_id, activity_id FROM queue_cooldown"
-                    + " GROUP BY user_id, activity_id HAVING count(*) > 1) cooldown_twice",
-            "no queue entry exists while no session runs, and at most one session runs",
-            "SELECT (CASE WHEN EXISTS (SELECT 1 FROM queue_entry)"
-                    + " AND NOT EXISTS (SELECT 1 FROM queue_arcade_session WHERE ended_at IS NULL) THEN 1 ELSE 0 END)"
-                    + " + (SELECT GREATEST(count(*) - 1, 0) FROM queue_arcade_session WHERE ended_at IS NULL)",
-            "waiting players of an activity have distinct positions",
-            "SELECT count(*) FROM (SELECT activity_id, position FROM queue_entry WHERE status = 'WAITING'"
-                    + " GROUP BY activity_id, position HAVING count(*) > 1) same_place",
-            "offer deadline and play start match the status",
-            "SELECT count(*) FROM queue_entry WHERE"
-                    + " (status = 'WAITING' AND (offer_expires_at IS NOT NULL OR play_started_at IS NOT NULL))"
-                    + " OR (status = 'OFFERED' AND (offer_expires_at IS NULL OR play_started_at IS NOT NULL))"
-                    + " OR (status = 'PLAYING' AND (play_started_at IS NULL OR offer_expires_at IS NOT NULL))");
+    private static final Map<String, String> INVARIANTS = Map.ofEntries(
+            Map.entry(
+                    "a player is in the same queue at most once",
+                    "SELECT count(*) FROM (SELECT activity_id, user_id FROM queue_entry"
+                            + " GROUP BY activity_id, user_id HAVING count(*) > 1) duplicates"),
+            Map.entry(
+                    "a player holds at most one turn offer",
+                    "SELECT count(*) FROM (SELECT user_id FROM queue_entry WHERE status = 'OFFERED'"
+                            + " GROUP BY user_id HAVING count(*) > 1) offered_twice"),
+            Map.entry(
+                    "a player plays on at most one activity",
+                    "SELECT count(*) FROM (SELECT user_id FROM queue_entry WHERE status = 'PLAYING'"
+                            + " GROUP BY user_id HAVING count(*) > 1) playing_twice"),
+            Map.entry(
+                    "an activity never has more offered + playing players than seats",
+                    "SELECT count(*) FROM queue_activity a WHERE"
+                            + " (SELECT count(*) FROM queue_entry e WHERE e.activity_id = a.id AND e.status <> 'WAITING')"
+                            + " > a.capacity"),
+            Map.entry(
+                    "no seat stays free while a player who could take it is waiting",
+                    "SELECT count(*) FROM queue_activity a WHERE a.enabled"
+                            + " AND (SELECT count(*) FROM queue_entry e WHERE e.activity_id = a.id AND e.status <> 'WAITING')"
+                            + " < a.capacity"
+                            + " AND EXISTS (SELECT 1 FROM queue_entry w WHERE w.activity_id = a.id AND w.status = 'WAITING'"
+                            + " AND NOT EXISTS (SELECT 1 FROM queue_entry b WHERE b.user_id = w.user_id AND b.status = 'OFFERED'))"),
+            Map.entry(
+                    "a player has at most one courtesy cooldown per activity",
+                    "SELECT count(*) FROM (SELECT user_id, activity_id FROM queue_cooldown"
+                            + " GROUP BY user_id, activity_id HAVING count(*) > 1) cooldown_twice"),
+            Map.entry(
+                    "no queue entry exists while no session runs, and at most one session runs",
+                    "SELECT (CASE WHEN EXISTS (SELECT 1 FROM queue_entry)"
+                            + " AND NOT EXISTS (SELECT 1 FROM queue_arcade_session WHERE ended_at IS NULL) THEN 1 ELSE 0 END)"
+                            + " + (SELECT GREATEST(count(*) - 1, 0) FROM queue_arcade_session WHERE ended_at IS NULL)"),
+            Map.entry(
+                    "waiting players of an activity have distinct positions",
+                    "SELECT count(*) FROM (SELECT activity_id, position FROM queue_entry WHERE status = 'WAITING'"
+                            + " GROUP BY activity_id, position HAVING count(*) > 1) same_place"),
+            Map.entry(
+                    "offer deadline and play start match the status",
+                    "SELECT count(*) FROM queue_entry WHERE"
+                            + " (status = 'WAITING' AND (offer_expires_at IS NOT NULL OR play_started_at IS NOT NULL))"
+                            + " OR (status = 'OFFERED' AND (offer_expires_at IS NULL OR play_started_at IS NOT NULL))"
+                            + " OR (status = 'PLAYING' AND (play_started_at IS NULL OR offer_expires_at IS NOT NULL))"),
+            Map.entry(
+                    "a player has at most one fairness credit per session and activity",
+                    "SELECT count(*) FROM (SELECT session_id, user_id, activity_id FROM queue_fairness_credit"
+                            + " GROUP BY session_id, user_id, activity_id HAVING count(*) > 1) credit_twice"),
+            Map.entry(
+                    "only a waiting player or one holding an offer can be prioritized",
+                    "SELECT count(*) FROM queue_entry WHERE prioritized AND status = 'PLAYING'"),
+            Map.entry(
+                    "forgiven cycles and catch-ups are never negative",
+                    "SELECT count(*) FROM queue_fairness_credit WHERE forgiven_cycles < 0 OR catch_ups < 0"));
 
     @Autowired
     private QueueFacade queueFacade;
@@ -158,20 +177,25 @@ class QueueLockStressIntegrationTest extends AbstractIntegrationTest {
                             succeeded
                                     .computeIfAbsent("pause", key -> new AtomicInteger())
                                     .incrementAndGet();
-                        } else if (choice <= 7) {
+                        } else if (choice <= 6) {
                             queueFacade.kick(activityId, player);
                             succeeded
                                     .computeIfAbsent("kick", key -> new AtomicInteger())
                                     .incrementAndGet();
-                        } else if (choice <= 13) {
+                        } else if (choice <= 11) {
                             queueFacade.add(activityId, player);
                             succeeded
                                     .computeIfAbsent("add", key -> new AtomicInteger())
                                     .incrementAndGet();
-                        } else {
+                        } else if (choice <= 15) {
                             queueFacade.setPlaying(activityId, player);
                             succeeded
                                     .computeIfAbsent("set-playing", key -> new AtomicInteger())
+                                    .incrementAndGet();
+                        } else {
+                            queueFacade.prioritize(activityId, player);
+                            succeeded
+                                    .computeIfAbsent("prioritize", key -> new AtomicInteger())
                                     .incrementAndGet();
                         }
                     } catch (QueueActionNotAllowedException expected) {
@@ -227,9 +251,10 @@ class QueueLockStressIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(unexpected).isEmpty();
         assertThat(violations).isEmpty();
-        // Guards against a test that passes because nothing happened. "add" and "set-playing" are left out:
-        // under contention they are mostly refused (player already in the queue, no free seat), and
-        // AdminQueueIntegrationTest checks that they work. Here they only have to never break an invariant.
+        // Guards against a test that passes because nothing happened. "add", "set-playing" and "prioritize" are
+        // left out: under contention they are often refused (player already in the queue, no free seat, not
+        // waiting), and AdminQueueIntegrationTest and FairQueueIntegrationTest check that they work. Here they
+        // only have to never break an invariant.
         assertThat(checks.get()).isGreaterThan(10);
         for (String action : List.of("join", "leave", "accept", "skip", "done", "expire", "pause", "kick", "session")) {
             assertThat(succeeded.getOrDefault(action, new AtomicInteger()).get())

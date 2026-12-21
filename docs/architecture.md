@@ -1,6 +1,6 @@
 # Backend Architecture — ass-orchestrator
 
-> Recorded: 2026-12-21 · Status: implemented so far: `asso-core`, `asso-repository`, `asso-security`, `asso-rest`, `asso-application`, and `asso-queue` (activities, the FIFO queue, pause, courtesy cooldown, admin queue actions and sessions, behind `QueueFacade`). The other feature modules are added with their step. Decisions: [ADR-002](./decisions/ADR-002-modular-orchestrator.md), [ADR-003](./decisions/ADR-003-postgresql.md), [ADR-004](./decisions/ADR-004-images-in-database.md), [ADR-005](./decisions/ADR-005-reference-conventions.md)
+> Recorded: 2026-12-21 · Status: implemented so far: `asso-core`, `asso-repository`, `asso-security`, `asso-rest`, `asso-application`, and `asso-queue` (activities, the fair queue, pause, courtesy cooldown, admin queue actions and sessions, behind `QueueFacade`). The other feature modules are added with their step. Decisions: [ADR-002](./decisions/ADR-002-modular-orchestrator.md), [ADR-003](./decisions/ADR-003-postgresql.md), [ADR-004](./decisions/ADR-004-images-in-database.md), [ADR-005](./decisions/ADR-005-reference-conventions.md)
 
 Update this document **in the same change** whenever module boundaries, facades, ports, data
 ownership or dependency rules change. The same applies to the diagrams.
@@ -146,8 +146,10 @@ while a player accepts) are a real correctness risk. The Java contract defines t
 transaction that changes queue state first takes a single PostgreSQL advisory lock, so queue changes run
 one after another and each reads fully committed state. A lock per activity would not protect the rules
 that span activities (a player holds at most one offer and plays on at most one activity; accepting an
-offer while playing elsewhere switches activity). The FIFO rules are pure functions
-in `asso-queue`'s `QueueRules`, called by `QueueService` under that lock.
+offer while playing elsewhere switches activity). The queue rules, including the fair queue's placement on
+join, are pure functions in `asso-queue`'s `QueueRules`, called by `QueueService` under that lock. The fair
+queue's stored state (`queue_fairness_credit`, behind the `FairnessCreditCoreRepository` port) is changed
+under the same lock.
 
 ## Real-time updates (OPEN)
 

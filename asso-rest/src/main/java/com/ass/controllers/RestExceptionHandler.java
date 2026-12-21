@@ -1,8 +1,11 @@
 package com.ass.controllers;
 
 import com.ass.exceptions.ActivityNameAlreadyTakenException;
+import com.ass.exceptions.ImageTooLargeException;
 import com.ass.exceptions.InvalidActivityException;
+import com.ass.exceptions.InvalidBrandingException;
 import com.ass.exceptions.InvalidCredentialsException;
+import com.ass.exceptions.InvalidImageException;
 import com.ass.exceptions.InvalidPasswordException;
 import com.ass.exceptions.InvalidTokenException;
 import com.ass.exceptions.InvalidUsernameException;
@@ -13,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 /**
  * Maps domain exceptions to RFC 9457 problem details. Spring MVC's own errors (validation, malformed
@@ -22,7 +26,13 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class RestExceptionHandler {
 
-    @ExceptionHandler({InvalidUsernameException.class, InvalidPasswordException.class, InvalidActivityException.class})
+    @ExceptionHandler({
+        InvalidUsernameException.class,
+        InvalidPasswordException.class,
+        InvalidActivityException.class,
+        InvalidBrandingException.class,
+        InvalidImageException.class
+    })
     public ProblemDetail handleInvalidInput(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
@@ -39,6 +49,18 @@ public class RestExceptionHandler {
     })
     public ProblemDetail handleConflict(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    @ExceptionHandler(ImageTooLargeException.class)
+    public ProblemDetail handleImageTooLarge(ImageTooLargeException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.PAYLOAD_TOO_LARGE, exception.getMessage());
+    }
+
+    // An upload over the multipart limit (spring.servlet.multipart.max-file-size) is rejected before it
+    // reaches a controller.
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ProblemDetail handleUploadTooLarge(MaxUploadSizeExceededException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.PAYLOAD_TOO_LARGE, "The file is too large");
     }
 
     @ExceptionHandler(NotFoundException.class)

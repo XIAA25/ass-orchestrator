@@ -4,6 +4,7 @@ import com.ass.domain.queue.FairnessCredit;
 import com.ass.entities.FairnessCreditEntity;
 import com.ass.entitymappers.FairnessCreditEntityMapper;
 import com.ass.genericrepositories.FairnessCreditCoreRepository;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -24,6 +25,16 @@ public class FairnessCreditRepositoryImpl implements FairnessCreditCoreRepositor
         return fairnessCreditRepository.findBySessionIdAndActivityId(sessionId, activityId).stream()
                 .map(fairnessCreditEntityMapper::toDomain)
                 .collect(Collectors.toMap(FairnessCredit::userId, Function.identity()));
+    }
+
+    @Override
+    public Map<Long, Map<Long, FairnessCredit>> findBySessionId(long sessionId) {
+        Map<Long, Map<Long, FairnessCredit>> credits = new HashMap<>();
+        for (FairnessCreditEntity fairnessCreditEntity : fairnessCreditRepository.findBySessionId(sessionId)) {
+            credits.computeIfAbsent(fairnessCreditEntity.getActivityId(), activityId -> new HashMap<>())
+                    .put(fairnessCreditEntity.getUserId(), fairnessCreditEntityMapper.toDomain(fairnessCreditEntity));
+        }
+        return credits;
     }
 
     @Override

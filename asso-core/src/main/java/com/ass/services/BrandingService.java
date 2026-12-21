@@ -1,0 +1,77 @@
+package com.ass.services;
+
+import com.ass.domain.settings.Branding;
+import com.ass.domain.settings.BrandingBuilder;
+import com.ass.exceptions.InvalidBrandingException;
+import com.ass.genericrepositories.BrandingCoreRepository;
+import java.util.Locale;
+import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The installation's branding (name, main colour, logo), set by the admin. Every change locks the branding
+ * first, so two changes (and the logo they replace) run one after another and no replaced logo is left
+ * behind.
+ */
+@Service
+public class BrandingService {
+
+    static final int NAME_MAX_LENGTH = 40;
+    static final int LOGO_MAX_BYTES = 1024 * 1024;
+    private static final Pattern COLOR_PATTERN = Pattern.compile("#[0-9a-fA-F]{6}");
+
+    @Autowired
+    private BrandingCoreRepository brandingCoreRepository;
+
+    @Autowired
+    private ImageService imageService;
+
+    public Branding getBranding() {
+        return brandingCoreRepository.find();
+    }
+
+    /** Replaces the name and the main colour; the logo is kept. */
+    @Transactional
+    public Branding update(String name, String primaryColor) {
+        String trimmedName = name == null ? "" : name.trim();
+        if (trimmedName.isEmpty() || trimmedName.length() > NAME_MAX_LENGTH) {
+            throw new InvalidBrandingException("Name must be 1 to " + NAME_MAX_LENGTH + " characters long");
+        }
+        if (primaryColor == null || !COLOR_PATTERN.matcher(primaryColor).matches()) {
+            throw new InvalidBrandingException("Colour must be written as #rrggbb, for example #f97316");
+        }
+        Branding current = brandingCoreRepository.findForUpdate();
+        return brandingCoreRepository.save(BrandingBuilder.builder(current)
+                .name(trimmedName)
+                .primaryColor(primaryColor.toLowerCase(Locale.ROOT))
+                .build());
+    }
+
+    /** Stores a new logo (PNG, JPEG or WebP, at most 1 MB) and deletes the one it replaces. */
+    @Transactional
+    public Branding setLogo(byte[] data) {
+        Branding current = brandingCoreRepository.findForUpdate();
+        long logoImageId = imageService.create(data, LOGO_MAX_BYTES);
+        Branding updated = brandingCoreRepository.save(
+                BrandingBuilder.builder(current).logoImageId(logoImageId).build());
+        if (current.logoImageId() != null) {
+            imageService.delete(current.logoImageId());
+        }
+        return updated;
+    }
+
+    /** Removes the logo, if any. */
+    @Transactional
+    public Branding removeLogo() {
+        Branding current = brandingCoreRepository.findForUpdate();
+        if (current.logoImageId() == null) {
+            return current;
+        }
+        Branding updated = brandingCoreRepository.save(
+                BrandingBuilder.builder(current).logoImageId(null).build());
+        imageService.delete(current.logoImageId());
+        return updated;
+    }
+}

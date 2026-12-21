@@ -13,6 +13,9 @@ public interface FairnessCreditRepository extends JpaRepository<FairnessCreditEn
     List<FairnessCreditEntity> findBySessionIdAndActivityId(
             @Param("sessionId") long sessionId, @Param("activityId") long activityId);
 
+    @Query("select f from FairnessCreditEntity f where f.sessionId = :sessionId")
+    List<FairnessCreditEntity> findBySessionId(@Param("sessionId") long sessionId);
+
     @Query("select f from FairnessCreditEntity f"
             + " where f.sessionId = :sessionId and f.activityId = :activityId and f.userId = :userId")
     Optional<FairnessCreditEntity> findBySessionIdAndActivityIdAndUserId(

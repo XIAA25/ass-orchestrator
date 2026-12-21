@@ -75,6 +75,10 @@ public abstract class AbstractIntegrationTest {
         // queue_state keeps its single row: only the pause is reset.
         jdbcTemplate.update("UPDATE queue_state SET paused_since = NULL");
         jdbcTemplate.update("DELETE FROM queue_activity");
+        // The branding keeps its single row: it is reset to the defaults of migration V7.
+        jdbcTemplate.update("UPDATE branding SET name = 'Arcade Scheduling System', primary_color = '#2563eb',"
+                + " logo_image_id = NULL");
+        jdbcTemplate.update("DELETE FROM image");
         jdbcTemplate.update("DELETE FROM app_user");
     }
 

@@ -5,6 +5,7 @@ import com.ass.domain.queue.ActivityBuilder;
 import com.ass.domain.queue.ActivityOverview;
 import com.ass.domain.queue.ActivityQueue;
 import com.ass.domain.queue.ArcadeSession;
+import com.ass.domain.queue.Board;
 import com.ass.domain.queue.QueueStatus;
 import com.ass.domain.queue.SessionSummary;
 import com.ass.exceptions.ActivityNameAlreadyTakenException;
@@ -80,6 +81,11 @@ public class QueueFacadeImpl implements QueueFacade {
                 .build());
         queueService.applyActivityChange(updated);
         return updated;
+    }
+
+    @Override
+    public Board getBoard() {
+        return queueService.getBoard();
     }
 
     @Override

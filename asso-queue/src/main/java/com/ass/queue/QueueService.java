@@ -7,6 +7,11 @@ import com.ass.domain.queue.ActivityQueue;
 import com.ass.domain.queue.ActivityQueueBuilder;
 import com.ass.domain.queue.ArcadeSession;
 import com.ass.domain.queue.ArcadeSessionBuilder;
+import com.ass.domain.queue.Board;
+import com.ass.domain.queue.BoardActivity;
+import com.ass.domain.queue.BoardActivityBuilder;
+import com.ass.domain.queue.BoardBuilder;
+import com.ass.domain.queue.CycleTotals;
 import com.ass.domain.queue.FairnessCredit;
 import com.ass.domain.queue.FairnessCreditBuilder;
 import com.ass.domain.queue.Play;
@@ -36,6 +41,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -626,12 +632,74 @@ public class QueueService {
         Map<Long, FairnessCredit> credits = sessionId == null
                 ? Map.of()
                 : fairnessCreditCoreRepository.findBySessionIdAndActivityId(sessionId, activityId);
-        Map<Long, String> usernames =
-                userService
-                        .findAllByIds(entries.stream().map(QueueEntry::userId).toList())
-                        .stream()
-                        .collect(Collectors.toMap(User::id, User::username, (first, second) -> first));
-        Function<QueueEntry, QueuePlayer> toPlayer = entry -> {
+        Function<QueueEntry, QueuePlayer> toPlayer = playerMapping(usernamesOf(entries), cycles, credits);
+        return ActivityQueueBuilder.builder()
+                .activityId(activityId)
+                .now(clock.instant())
+                .pausedSince(queueStateCoreRepository.findPausedSince().orElse(null))
+                .playing(playing(entries, toPlayer))
+                .offered(offered(entries, toPlayer))
+                .waiting(waiting(entries, toPlayer))
+                .build();
+    }
+
+    /**
+     * Everything the main screen shows, read in one transaction so it is one consistent moment. Each data set
+     * is loaded once for all activities, so the number of queries does not grow with the number of activities
+     * or players (polling clients call this every few seconds).
+     */
+    @Transactional(readOnly = true)
+    public Board getBoard() {
+        Optional<ArcadeSession> session = arcadeSessionCoreRepository.findRunning();
+        List<QueueEntry> allEntries = queueEntryCoreRepository.findAll();
+        Map<Long, String> usernames = usernamesOf(allEntries);
+        // Per activity id, then per user id. Without a running session the queues are empty.
+        Map<Long, Map<Long, Integer>> cycles = new HashMap<>();
+        Map<Long, Map<Long, FairnessCredit>> credits = Map.of();
+        if (session.isPresent()) {
+            long sessionId = session.orElseThrow().id();
+            for (CycleTotals totals : playCoreRepository.sumCountedPlaysOfSession(sessionId)) {
+                cycles.computeIfAbsent(totals.activityId(), activityId -> new HashMap<>())
+                        .put(totals.userId(), totals.cycles());
+            }
+            credits = fairnessCreditCoreRepository.findBySessionId(sessionId);
+        }
+        List<BoardActivity> activities = new ArrayList<>();
+        for (Activity activity : activityCoreRepository.findAllEnabled()) {
+            List<QueueEntry> entries = QueueRules.entriesOf(activity.id(), allEntries);
+            Function<QueueEntry, QueuePlayer> toPlayer = playerMapping(
+                    usernames,
+                    cycles.getOrDefault(activity.id(), Map.of()),
+                    credits.getOrDefault(activity.id(), Map.of()));
+            activities.add(BoardActivityBuilder.builder()
+                    .id(activity.id())
+                    .name(activity.name())
+                    .capacity(activity.capacity())
+                    .playing(playing(entries, toPlayer))
+                    .offered(offered(entries, toPlayer))
+                    .waiting(waiting(entries, toPlayer))
+                    .build());
+        }
+        return BoardBuilder.builder()
+                .now(clock.instant())
+                .pausedSince(queueStateCoreRepository.findPausedSince().orElse(null))
+                .session(session.orElse(null))
+                .activities(activities)
+                .build();
+    }
+
+    private Map<Long, String> usernamesOf(List<QueueEntry> entries) {
+        return userService
+                .findAllByIds(
+                        entries.stream().map(QueueEntry::userId).distinct().toList())
+                .stream()
+                .collect(Collectors.toMap(User::id, User::username, (first, second) -> first));
+    }
+
+    /** How a queue entry is shown, given each player's name, cycles and fairness credit on its activity. */
+    private static Function<QueueEntry, QueuePlayer> playerMapping(
+            Map<Long, String> usernames, Map<Long, Integer> cycles, Map<Long, FairnessCredit> credits) {
+        return entry -> {
             Optional<FairnessCredit> credit = Optional.ofNullable(credits.get(entry.userId()));
             return QueuePlayerBuilder.builder()
                     .userId(entry.userId())
@@ -645,23 +713,27 @@ public class QueueService {
                     .prioritized(entry.prioritized())
                     .build();
         };
-        return ActivityQueueBuilder.builder()
-                .activityId(activityId)
-                .now(clock.instant())
-                .pausedSince(queueStateCoreRepository.findPausedSince().orElse(null))
-                .playing(entries.stream()
-                        .filter(entry -> entry.status() == QueueEntryStatus.PLAYING)
-                        .sorted(Comparator.comparing(QueueEntry::playStartedAt))
-                        .map(toPlayer)
-                        .toList())
-                .offered(entries.stream()
-                        .filter(entry -> entry.status() == QueueEntryStatus.OFFERED)
-                        .sorted(Comparator.comparing(QueueEntry::offerExpiresAt))
-                        .map(toPlayer)
-                        .toList())
-                .waiting(QueueRules.waitingInOrder(entries).stream()
-                        .map(toPlayer)
-                        .toList())
-                .build();
+    }
+
+    // Players in the order they started playing.
+    private static List<QueuePlayer> playing(List<QueueEntry> entries, Function<QueueEntry, QueuePlayer> toPlayer) {
+        return entries.stream()
+                .filter(entry -> entry.status() == QueueEntryStatus.PLAYING)
+                .sorted(Comparator.comparing(QueueEntry::playStartedAt))
+                .map(toPlayer)
+                .toList();
+    }
+
+    // Offer holders, the deadline closest first.
+    private static List<QueuePlayer> offered(List<QueueEntry> entries, Function<QueueEntry, QueuePlayer> toPlayer) {
+        return entries.stream()
+                .filter(entry -> entry.status() == QueueEntryStatus.OFFERED)
+                .sorted(Comparator.comparing(QueueEntry::offerExpiresAt))
+                .map(toPlayer)
+                .toList();
+    }
+
+    private static List<QueuePlayer> waiting(List<QueueEntry> entries, Function<QueueEntry, QueuePlayer> toPlayer) {
+        return QueueRules.waitingInOrder(entries).stream().map(toPlayer).toList();
     }
 }

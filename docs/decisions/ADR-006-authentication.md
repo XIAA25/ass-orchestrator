@@ -22,7 +22,8 @@
 
 - HS256 JWTs signed with Nimbus JOSE + JWT. The secret comes from `JWT_SECRET` (at least 32 bytes).
   The application refuses to start without it.
-- Claims: `sub` = user id, `typ` = `access` or `refresh`, `iat`, `exp`. **The role is not in the
+- Claims: `sub` = user id, `token_type` = `access` or `refresh`, `iat`, `exp`. (Not `typ`, which
+  JOSE already uses as a header parameter.) **The role is not in the
   token.** Every authenticated request loads the user (one primary-key lookup). Deleting a user,
   changing a role or, later, banning takes effect on the next request.
 - Access token: 15 minutes. Refresh token: 30 days. Each refresh issues a new pair.
@@ -42,9 +43,9 @@
 
 | Method | Path | Access | Result |
 |--------|------|--------|--------|
-| `POST` | `/api/authentication/register` | public | `201`, cookies set (registering logs you in, as in v2), body = the user |
+| `POST` | `/api/authentication/register` | public | `201`, cookies set (registering logs you in, as in v2), body = the user. `gachaOptIn` and `achievementsOptIn` are **required**: the player states both choices |
 | `POST` | `/api/authentication/login` | public | `200`, cookies set, body = the user |
-| `POST` | `/api/authentication/refresh` | refresh cookie | `200`, new cookie pair; `401` if missing, invalid or user gone |
+| `POST` | `/api/authentication/refresh` | refresh cookie | `200`, new cookie pair, body = the user; `401` if missing, invalid or user gone |
 | `POST` | `/api/authentication/logout` | public | `204`, both cookies cleared |
 | `GET` | `/api/users/me` | `ADMIN`, `PLAYER` | `200`, the current user |
 
@@ -65,6 +66,13 @@ token, `409` username taken. Login answers unknown username and wrong password w
 On application start, if `ADMIN_USERNAME` and `ADMIN_PASSWORD` are both set and no user with that
 username exists, the orchestrator creates it with role `ADMIN` and both opt-ins on. An existing user
 is never modified. If the variables are absent, startup logs a warning and continues.
+
+### Endpoint authorization
+
+The URL-level rule permits every request; each endpoint states its rule with `@PreAuthorize`
+(`permitAll()` for the public ones). `EndpointSecurityIntegrationTest` fails the build when an
+endpoint in `com.ass` lacks `@PreAuthorize`, so a forgotten annotation cannot silently create a
+public endpoint.
 
 ### Swagger
 

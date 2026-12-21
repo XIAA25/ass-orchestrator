@@ -181,6 +181,11 @@ dependency rules, update [architecture.md](./architecture.md) and its diagrams *
 - Business validation happens at the owning service or facade **write boundary**, before the value
   is built or saved. Check every create and update path. Mappers must be able to rebuild persisted
   data without triggering write-time rules.
+- Records holding a secret (a raw password) override `toString()` to hide it: the generated
+  `toString()` prints every component, and records end up in logs and exception messages.
+- Request DTO fields the client must state explicitly use a boxed type with `@NotNull` (`Boolean`,
+  not `boolean`). Spring Boot 4 uses Jackson 3, which rejects a missing primitive with an unhelpful
+  "Failed to read request" instead of a validation error.
 - Add defensive copies only for a demonstrated mutation boundary. Image bytes are large: do not copy
   them on construction and again on access.
 
@@ -252,6 +257,12 @@ Domain record   ⇄ *DtoMapper    (@Component) ⇄ DTO (@RecordBuilder)
 - `asso-repository` bridges the database and the application. It performs DB operations and returns
   entities, projections or primitives. It does **not** apply business rules, assemble domain
   decisions or combine data from several sources.
+- **Spring Data fragments are switched off** (`JpaConfig`: `repositoryImplementationPostfix`). By
+  default Spring Data treats `UserRepositoryImpl` as a custom implementation of `UserRepository`
+  because of the `Impl` suffix, and routes any method with the same signature back into it: infinite
+  recursion (found in step 1, 2026-12-21). Never re-enable the default postfix. The `@Lazy`
+  convention below came from the same mechanism in the reference project. It is kept for
+  consistency, though with fragments off it is no longer strictly required.
 - Declare JPQL and native SQL with `@Query` / `@Modifying` on the Spring Data `*Repository`.
   `*RepositoryImpl` coordinates those methods. It never builds or runs queries through `EntityManager`.
 - Core services and feature modules map raw data into domain records, combine results and apply all
@@ -269,6 +280,11 @@ Domain record   ⇄ *DtoMapper    (@Component) ⇄ DTO (@RecordBuilder)
   that every endpoint still states its rule explicitly.
 - Admin-only actions (queue kick and priority, settings, base-set upload, moderation, dinner start)
   are `hasRole('ADMIN')`.
+- The URL-level security rule permits every request, so `@PreAuthorize` is the only gate.
+  `EndpointSecurityIntegrationTest` enforces its presence on every `com.ass` endpoint. Do not weaken
+  or bypass that test.
+- Never expose a state-changing `GET`: CSRF protection relies on `SameSite=Lax` cookies, which still
+  travel on cross-site `GET` navigations ([ADR-006](./decisions/ADR-006-authentication.md)).
 - HTTP access control lives at the controller boundary. Business invariants live in the owning core
   service or feature. Examples: "player has opted in to the gacha", "player is not banned", "player
   owns this character before scrapping". Opt-in is enforced in the backend, never only by hiding UI.

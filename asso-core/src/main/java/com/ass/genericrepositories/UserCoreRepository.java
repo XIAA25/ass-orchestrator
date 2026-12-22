@@ -37,6 +37,15 @@ public interface UserCoreRepository {
     /** Must run in a transaction. Throws {@link com.ass.exceptions.UserNotFoundException} for an unknown user. */
     void updateDiscordUserId(long id, String discordUserId);
 
+    /** Those of these users who get Discord messages and are not banned. */
+    List<String> findDiscordUserIdsByIds(Collection<Long> ids);
+
+    /** Everyone who had the page open since then, gets Discord messages and is not banned. */
+    List<String> findDiscordUserIdsSeenSince(Instant since);
+
+    /** Must run in a transaction. */
+    void updateLastSeenAt(long id, Instant lastSeenAt);
+
     /** Must run in a transaction. Null lifts the ban. Throws {@link com.ass.exceptions.UserNotFoundException}. */
     void updateBannedAt(long id, Instant bannedAt);
 

@@ -38,15 +38,6 @@ public class TurnOfferedListener {
     static String message(TurnOffered turnOffered) {
         return String.format(
                 "It's your turn on %s! You have %s to accept.",
-                turnOffered.activityName(), inWords(turnOffered.secondsToAccept()));
-    }
-
-    // Whole minutes read as minutes, anything else as seconds: "2 minutes", "90 seconds".
-    private static String inWords(long seconds) {
-        if (seconds % 60 != 0) {
-            return seconds + " seconds";
-        }
-        long minutes = seconds / 60;
-        return minutes == 1 ? "1 minute" : minutes + " minutes";
+                turnOffered.activityName(), MessageTimes.inWords(turnOffered.secondsToAccept()));
     }
 }

@@ -84,6 +84,12 @@ public abstract class AbstractIntegrationTest {
         // The queue settings keep their single row: they are reset to the defaults of migration V9.
         jdbcTemplate.update("UPDATE queue_settings SET turn_offer_seconds = 120,"
                 + " cross_activity_turn_offer_seconds = 30, courtesy_cooldown_seconds = 10, max_catch_up_cycles = 1");
+        jdbcTemplate.update("DELETE FROM dinner_response");
+        jdbcTemplate.update("DELETE FROM dinner_option");
+        jdbcTemplate.update("DELETE FROM dinner_poll");
+        jdbcTemplate.update("DELETE FROM dinner_restaurant");
+        // The dinner settings keep their single row: they are reset to the defaults of migration V14.
+        jdbcTemplate.update("UPDATE dinner_settings SET voting_minutes = 30, ordering_minutes = 30");
         jdbcTemplate.update("DELETE FROM app_user");
     }
 

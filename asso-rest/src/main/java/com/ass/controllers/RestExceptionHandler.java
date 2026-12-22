@@ -3,11 +3,13 @@ package com.ass.controllers;
 import com.ass.exceptions.ActivityNameAlreadyTakenException;
 import com.ass.exceptions.AdminNotBannableException;
 import com.ass.exceptions.AdminPasswordNotChangeableException;
+import com.ass.exceptions.DinnerActionNotAllowedException;
 import com.ass.exceptions.ImageTooLargeException;
 import com.ass.exceptions.InvalidActivityException;
 import com.ass.exceptions.InvalidActivityOrderException;
 import com.ass.exceptions.InvalidBrandingException;
 import com.ass.exceptions.InvalidCredentialsException;
+import com.ass.exceptions.InvalidDinnerInputException;
 import com.ass.exceptions.InvalidDiscordUserIdException;
 import com.ass.exceptions.InvalidImageException;
 import com.ass.exceptions.InvalidPasswordException;
@@ -17,6 +19,7 @@ import com.ass.exceptions.InvalidTokenException;
 import com.ass.exceptions.InvalidUsernameException;
 import com.ass.exceptions.NotFoundException;
 import com.ass.exceptions.QueueActionNotAllowedException;
+import com.ass.exceptions.RestaurantNameAlreadyTakenException;
 import com.ass.exceptions.UserBannedException;
 import com.ass.exceptions.UsernameAlreadyTakenException;
 import com.ass.exceptions.WrongCurrentPasswordException;
@@ -41,6 +44,7 @@ public class RestExceptionHandler {
         InvalidActivityException.class,
         InvalidActivityOrderException.class,
         InvalidBrandingException.class,
+        InvalidDinnerInputException.class,
         InvalidDiscordUserIdException.class,
         InvalidQueueSettingsException.class,
         InvalidImageException.class,
@@ -60,7 +64,9 @@ public class RestExceptionHandler {
         ActivityNameAlreadyTakenException.class,
         AdminNotBannableException.class,
         AdminPasswordNotChangeableException.class,
+        DinnerActionNotAllowedException.class,
         QueueActionNotAllowedException.class,
+        RestaurantNameAlreadyTakenException.class,
         UserBannedException.class
     })
     public ProblemDetail handleConflict(RuntimeException exception) {

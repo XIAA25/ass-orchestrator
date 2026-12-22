@@ -44,7 +44,10 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
                 .flatMap(tokenManager::resolveAccessToken)
                 .flatMap(userService::findById)
                 .filter(found -> !found.isBanned());
-        user.ifPresent(TokenAuthenticationFilter::authenticate);
+        user.ifPresent(found -> {
+            authenticate(found);
+            userService.recordSeen(found);
+        });
         filterChain.doFilter(request, response);
     }
 

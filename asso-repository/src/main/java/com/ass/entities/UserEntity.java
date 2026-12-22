@@ -51,4 +51,7 @@ public class UserEntity extends BaseEntity {
 
     @Column(name = "banned_at")
     private Instant bannedAt;
+
+    @Column(name = "last_seen_at")
+    private Instant lastSeenAt;
 }

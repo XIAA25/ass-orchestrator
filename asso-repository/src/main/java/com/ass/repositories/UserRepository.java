@@ -2,9 +2,11 @@ package com.ass.repositories;
 
 import com.ass.entities.UserEntity;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -28,6 +30,19 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     @Query("select u.discordUserId from UserEntity u where u.id = :id")
     Optional<String> findDiscordUserIdById(@Param("id") Long id);
+
+    @Query("select distinct u.discordUserId from UserEntity u"
+            + " where u.id in :ids and u.discordUserId is not null and u.bannedAt is null")
+    List<String> findDiscordUserIdsByIds(@Param("ids") Collection<Long> ids);
+
+    @Query("select distinct u.discordUserId from UserEntity u"
+            + " where u.lastSeenAt >= :since and u.discordUserId is not null and u.bannedAt is null")
+    List<String> findDiscordUserIdsSeenSince(@Param("since") Instant since);
+
+    // One statement without loading the user: it runs next to every other request of theirs.
+    @Modifying
+    @Query("update UserEntity u set u.lastSeenAt = :lastSeenAt where u.id = :id")
+    void updateLastSeenAt(@Param("id") Long id, @Param("lastSeenAt") Instant lastSeenAt);
 
     @Query("select u from UserEntity u order by lower(u.username)")
     List<UserEntity> findAllOrderByUsername();

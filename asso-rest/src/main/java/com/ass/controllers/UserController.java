@@ -5,6 +5,7 @@ import com.ass.dto.ChangePasswordRequestDto;
 import com.ass.dto.DiscordSettingsDto;
 import com.ass.dto.DiscordSettingsDtoBuilder;
 import com.ass.dto.UpdateDiscordSettingsRequestDto;
+import com.ass.dto.UpdateMetaGameRequestDto;
 import com.ass.dto.UserDto;
 import com.ass.dtomappers.UserDtoMapper;
 import com.ass.genericrepositories.DiscordMessenger;
@@ -81,5 +82,14 @@ public class UserController {
     public void updateDiscordSettings(@RequestBody UpdateDiscordSettingsRequestDto updateDiscordSettingsRequestDto) {
         userService.updateDiscordUserId(
                 currentUserContextHolder.getCurrentUser().id(), updateDiscordSettingsRequestDto.discordUserId());
+    }
+
+    @PutMapping("/me/meta-game")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
+    @Operation(summary = "Switch the meta-game (gacha and achievements together) on or off for oneself")
+    public void updateMetaGame(@Valid @RequestBody UpdateMetaGameRequestDto updateMetaGameRequestDto) {
+        userService.updateMetaGameOptIn(
+                currentUserContextHolder.getCurrentUser().id(), updateMetaGameRequestDto.metaGameOptIn());
     }
 }

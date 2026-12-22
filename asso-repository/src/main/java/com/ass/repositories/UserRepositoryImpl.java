@@ -90,6 +90,13 @@ public class UserRepositoryImpl implements UserCoreRepository {
     }
 
     @Override
+    public void updateMetaGameOptIn(long id, boolean metaGameOptIn) {
+        UserEntity userEntity = existing(id);
+        userEntity.setMetaGameOptIn(metaGameOptIn);
+        userRepository.save(userEntity);
+    }
+
+    @Override
     public List<String> findDiscordUserIdsByIds(Collection<Long> ids) {
         return userRepository.findDiscordUserIdsByIds(ids);
     }

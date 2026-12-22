@@ -102,6 +102,12 @@ public class UserService {
         userCoreRepository.updateDiscordUserId(id, discordUserId);
     }
 
+    /** Switches the meta-game (gacha and achievements together) on or off for the user. Nothing is deleted. */
+    @Transactional
+    public void updateMetaGameOptIn(long id, boolean metaGameOptIn) {
+        userCoreRepository.updateMetaGameOptIn(id, metaGameOptIn);
+    }
+
     static boolean isPasswordWithinHashLimit(String password) {
         return password != null && password.getBytes(StandardCharsets.UTF_8).length <= PASSWORD_MAX_BYTES;
     }

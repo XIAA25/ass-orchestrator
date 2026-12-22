@@ -16,6 +16,7 @@ import com.ass.domain.queue.ActivityQueue;
 import com.ass.domain.queue.ActivityQueueBuilder;
 import com.ass.domain.queue.ArcadeSession;
 import com.ass.domain.queue.ArcadeSessionBuilder;
+import com.ass.domain.queue.QueueSettings;
 import com.ass.domain.queue.QueueStatus;
 import com.ass.domain.queue.QueueStatusBuilder;
 import com.ass.domain.queue.SessionSummary;
@@ -23,12 +24,16 @@ import com.ass.domain.queue.SessionSummaryBuilder;
 import com.ass.exceptions.ActivityNameAlreadyTakenException;
 import com.ass.exceptions.ActivityNotFoundException;
 import com.ass.exceptions.InvalidActivityException;
+import com.ass.exceptions.InvalidQueueSettingsException;
 import com.ass.genericrepositories.ActivityCoreRepository;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
@@ -251,6 +256,53 @@ class QueueFacadeImplTest {
         assertThat(queueFacadeImpl.listSessions()).containsExactly(session);
         assertThat(queueFacadeImpl.getSessionSummary(3L)).isSameAs(summary);
         assertThat(queueFacadeImpl.getCurrentSessionSummary()).isSameAs(summary);
+    }
+
+    @Test
+    void queueSettingsAreReadAndValidSettingsSaved() {
+        QueueSettings settings = new QueueSettings(90, 20, 0, 0);
+        when(queueService.getSettings()).thenReturn(settings);
+        when(queueService.updateSettings(settings)).thenReturn(settings);
+
+        assertThat(queueFacadeImpl.getQueueSettings()).isEqualTo(settings);
+        assertThat(queueFacadeImpl.updateQueueSettings(settings)).isEqualTo(settings);
+    }
+
+    @Test
+    void queueSettingsAcceptTheEdgesOfEveryRange() {
+        queueFacadeImpl.updateQueueSettings(new QueueSettings(30, 10, 0, 0));
+        queueFacadeImpl.updateQueueSettings(new QueueSettings(600, 300, 300, 10));
+
+        verify(queueService).updateSettings(new QueueSettings(30, 10, 0, 0));
+        verify(queueService).updateSettings(new QueueSettings(600, 300, 300, 10));
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidQueueSettings")
+    void queueSettingsOutOfRangeAreRejectedAndNotSaved(QueueSettings settings, String detail) {
+        assertThatThrownBy(() -> queueFacadeImpl.updateQueueSettings(settings))
+                .isInstanceOf(InvalidQueueSettingsException.class)
+                .hasMessage(detail);
+        verify(queueService, never()).updateSettings(any());
+    }
+
+    static Stream<Arguments> invalidQueueSettings() {
+        String turnOffer = "Time to accept a turn must be between 30 and 600 seconds";
+        String crossActivity = "Time to accept while playing elsewhere must be between 10 and 300 seconds";
+        String cooldown = "Courtesy cooldown must be between 0 and 300 seconds";
+        String catchUp = "Maximum catch-up must be between 0 and 10 cycles";
+        return Stream.of(
+                Arguments.of(new QueueSettings(29, 10, 10, 1), turnOffer),
+                Arguments.of(new QueueSettings(601, 30, 10, 1), turnOffer),
+                Arguments.of(new QueueSettings(120, 9, 10, 1), crossActivity),
+                Arguments.of(new QueueSettings(600, 301, 10, 1), crossActivity),
+                Arguments.of(
+                        new QueueSettings(40, 50, 10, 1),
+                        "Time to accept while playing elsewhere cannot be longer than the time to accept a turn"),
+                Arguments.of(new QueueSettings(120, 30, -1, 1), cooldown),
+                Arguments.of(new QueueSettings(120, 30, 301, 1), cooldown),
+                Arguments.of(new QueueSettings(120, 30, 10, -1), catchUp),
+                Arguments.of(new QueueSettings(120, 30, 10, 11), catchUp));
     }
 
     private static Activity activity(Long id, String name, int capacity, int minimumCycleSeconds, boolean enabled) {

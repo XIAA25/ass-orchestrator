@@ -7,6 +7,7 @@ import com.ass.exceptions.InvalidBrandingException;
 import com.ass.exceptions.InvalidCredentialsException;
 import com.ass.exceptions.InvalidImageException;
 import com.ass.exceptions.InvalidPasswordException;
+import com.ass.exceptions.InvalidQueueSettingsException;
 import com.ass.exceptions.InvalidTokenException;
 import com.ass.exceptions.InvalidUsernameException;
 import com.ass.exceptions.NotFoundException;
@@ -31,6 +32,7 @@ public class RestExceptionHandler {
         InvalidPasswordException.class,
         InvalidActivityException.class,
         InvalidBrandingException.class,
+        InvalidQueueSettingsException.class,
         InvalidImageException.class
     })
     public ProblemDetail handleInvalidInput(RuntimeException exception) {

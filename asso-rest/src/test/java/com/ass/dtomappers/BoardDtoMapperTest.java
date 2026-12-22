@@ -7,11 +7,13 @@ import com.ass.domain.queue.BoardActivityBuilder;
 import com.ass.domain.queue.BoardBuilder;
 import com.ass.domain.queue.QueuePlayer;
 import com.ass.domain.queue.QueuePlayerBuilder;
+import com.ass.domain.queue.QueueSettings;
 import com.ass.dto.ArcadeSessionDtoBuilder;
 import com.ass.dto.BoardActivityDtoBuilder;
 import com.ass.dto.BoardDtoBuilder;
 import com.ass.dto.QueuePlayerDto;
 import com.ass.dto.QueuePlayerDtoBuilder;
+import com.ass.dto.QueueSettingsDto;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -30,6 +32,9 @@ class BoardDtoMapperTest {
 
     @Spy
     private QueuePlayerDtoMapper queuePlayerDtoMapper;
+
+    @Spy
+    private QueueSettingsDtoMapper queueSettingsDtoMapper;
 
     @InjectMocks
     private BoardDtoMapper boardDtoMapper;
@@ -51,7 +56,7 @@ class BoardDtoMapperTest {
                                 .offered(List.of(player(101L, "bob")))
                                 .waiting(List.of(player(102L, "cid"), player(103L, "dan")))
                                 .build()))
-                        .maxCatchUpCycles(1)
+                        .queueSettings(new QueueSettings(120, 30, 10, 1))
                         .build()))
                 .usingRecursiveComparison()
                 .isEqualTo(BoardDtoBuilder.builder()
@@ -70,7 +75,7 @@ class BoardDtoMapperTest {
                                 .offered(List.of(playerDto(101L, "bob")))
                                 .waiting(List.of(playerDto(102L, "cid"), playerDto(103L, "dan")))
                                 .build()))
-                        .maxCatchUpCycles(1)
+                        .queueSettings(new QueueSettingsDto(120, 30, 10, 1))
                         .build());
     }
 
@@ -80,6 +85,7 @@ class BoardDtoMapperTest {
                         .toDto(BoardBuilder.builder()
                                 .now(NOW)
                                 .activities(List.of())
+                                .queueSettings(new QueueSettings(120, 30, 10, 1))
                                 .build())
                         .session())
                 .isNull();

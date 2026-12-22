@@ -11,8 +11,8 @@ import java.util.List;
  * @param pausedSince set while the queues are paused (timers then stand still at this moment)
  * @param session the running session, or null when none runs (the queues are then closed)
  * @param activities the activities that are on, sorted by name
- * @param maxCatchUpCycles the fair queue's maximum catch-up (K): a player joining further behind than this has
- *     the rest of the gap forgiven (counted as played)
+ * @param queueSettings the queue's settings: the real accept times (for the "your turn" countdown) and the
+ *     maximum catch-up (for the fair queue's explanation)
  */
 @RecordBuilder
 public record BoardDto(
@@ -20,4 +20,4 @@ public record BoardDto(
         Instant pausedSince,
         ArcadeSessionDto session,
         List<BoardActivityDto> activities,
-        int maxCatchUpCycles) {}
+        QueueSettingsDto queueSettings) {}

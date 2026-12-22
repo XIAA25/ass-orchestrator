@@ -6,6 +6,7 @@ import com.ass.entitymappers.UserEntityMapper;
 import com.ass.exceptions.UserNotFoundException;
 import com.ass.exceptions.UsernameAlreadyTakenException;
 import com.ass.genericrepositories.UserCoreRepository;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -55,13 +56,35 @@ public class UserRepositoryImpl implements UserCoreRepository {
     }
 
     @Override
+    public void updatePasswordHash(long id, String passwordHash) {
+        UserEntity userEntity = existing(id);
+        userEntity.setPasswordHash(passwordHash);
+        userEntity.setPasswordResetCodeHash(null);
+        userEntity.setPasswordResetCodeExpiresAt(null);
+        userRepository.save(userEntity);
+    }
+
+    @Override
+    public Optional<String> findPasswordResetCodeHash(long id, Instant now) {
+        return userRepository.findPasswordResetCodeHash(id, now);
+    }
+
+    @Override
+    public void updatePasswordResetCode(long id, String codeHash, Instant expiresAt) {
+        UserEntity userEntity = existing(id);
+        userEntity.setPasswordResetCodeHash(codeHash);
+        userEntity.setPasswordResetCodeExpiresAt(expiresAt);
+        userRepository.save(userEntity);
+    }
+
+    @Override
     public Optional<String> findDiscordUserIdById(long id) {
         return userRepository.findDiscordUserIdById(id);
     }
 
     @Override
     public void updateDiscordUserId(long id, String discordUserId) {
-        UserEntity userEntity = userRepository.findById(id).orElseThrow(() -> new UserNotFoundException(id));
+        UserEntity userEntity = existing(id);
         userEntity.setDiscordUserId(discordUserId);
         userRepository.save(userEntity);
     }
@@ -79,5 +102,9 @@ public class UserRepositoryImpl implements UserCoreRepository {
             }
             throw e;
         }
+    }
+
+    private UserEntity existing(long id) {
+        return userRepository.findById(id).orElseThrow(() -> new UserNotFoundException(id));
     }
 }

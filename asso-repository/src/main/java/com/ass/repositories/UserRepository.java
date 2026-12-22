@@ -1,6 +1,7 @@
 package com.ass.repositories;
 
 import com.ass.entities.UserEntity;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,6 +16,10 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     @Query("select u.passwordHash from UserEntity u where u.id = :id")
     Optional<String> findPasswordHashById(@Param("id") Long id);
+
+    @Query("select u.passwordResetCodeHash from UserEntity u"
+            + " where u.id = :id and u.passwordResetCodeExpiresAt > :now")
+    Optional<String> findPasswordResetCodeHash(@Param("id") Long id, @Param("now") Instant now);
 
     @Query("select u.discordUserId from UserEntity u where u.id = :id")
     Optional<String> findDiscordUserIdById(@Param("id") Long id);

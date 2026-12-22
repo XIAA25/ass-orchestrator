@@ -79,15 +79,19 @@ public class UserService {
         return password != null && password.getBytes(StandardCharsets.UTF_8).length <= PASSWORD_MAX_BYTES;
     }
 
+    static void requireValidPassword(String password) {
+        if (password == null || password.length() < PASSWORD_MIN_LENGTH || !isPasswordWithinHashLimit(password)) {
+            throw new InvalidPasswordException();
+        }
+    }
+
     private User create(UserRegistration registration, Role role) {
         String username = normalizeUsername(registration.username());
         if (!USERNAME_PATTERN.matcher(username).matches()) {
             throw new InvalidUsernameException();
         }
         String password = registration.password();
-        if (password == null || password.length() < PASSWORD_MIN_LENGTH || !isPasswordWithinHashLimit(password)) {
-            throw new InvalidPasswordException();
-        }
+        requireValidPassword(password);
         // Gives a clear error in the common case; the unique index in the database covers the
         // concurrent case, and the repository translates its violation into the same exception.
         if (userCoreRepository.findByUsernameIgnoreCase(username).isPresent()) {

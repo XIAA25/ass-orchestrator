@@ -47,6 +47,9 @@
 | `POST` | `/api/authentication/login` | public | `200`, cookies set, body = the user |
 | `POST` | `/api/authentication/refresh` | refresh cookie | `200`, new cookie pair, body = the user; `401` if missing, invalid or user gone |
 | `POST` | `/api/authentication/logout` | public | `204`, both cookies cleared |
+| `POST` | `/api/authentication/reset-password` | public | `200`, cookies set. Needs the username, the admin's code and the new password; `400` with one same answer for an unknown username and a wrong, used or expired code |
+| `PUT` | `/api/users/me/password` | `ADMIN`, `PLAYER` | `204`. Needs the current password; `400` when it is wrong (a `401` would make the dashboard refresh its tokens) |
+| `POST` | `/api/admin/users/{id}/password-reset-code` | `ADMIN` | `201`, the code and its expiry |
 | `GET` | `/api/users/me` | `ADMIN`, `PLAYER` | `200`, the current user |
 
 Errors are RFC 9457 problem details: `400` validation, `401` bad credentials or missing/invalid
@@ -60,6 +63,9 @@ token, `409` username taken. Login answers unknown username and wrong password w
   the [Java contract](../java-contract.md#153-guardrails-kept-from-the-reference-project)).
 - Password: at least 8 characters and at most 72 bytes in UTF-8. 72 bytes is BCrypt's input limit,
   and Spring Security rejects longer input rather than silently truncating it. Hashed with BCrypt.
+
+- **Reset code** (added 2026-12-22): 8 characters without look-alikes, from `SecureRandom`; one per user, valid for one
+  hour, stored as a BCrypt hash. Using it or changing the password clears it. An admin creates it and passes it on.
 
 ### First admin
 
@@ -93,7 +99,8 @@ calls are authenticated.
 
 - **Known limitation:** tokens are stateless. Logging out clears the cookies on that device, but a
   copied refresh token stays valid until it expires (30 days), unless the user is deleted. A
-  server-side revocation mechanism would need a new decision.
+  server-side revocation mechanism would need a new decision. **Changing or resetting a password does not log out
+  other devices** for the same reason (decided 2026-12-22: not worth a counter in every token and check).
 - No brute-force protection (rate limiting) yet. Acceptable on a LAN; revisit for internet-exposed
   installations.
 - The dashboard must call `/api/authentication/refresh` when it receives a `401` and retry once.

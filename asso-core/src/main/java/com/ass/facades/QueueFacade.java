@@ -5,6 +5,7 @@ import com.ass.domain.queue.ActivityOverview;
 import com.ass.domain.queue.ActivityQueue;
 import com.ass.domain.queue.ArcadeSession;
 import com.ass.domain.queue.Board;
+import com.ass.domain.queue.QueueSettings;
 import com.ass.domain.queue.QueueStatus;
 import com.ass.domain.queue.SessionSummary;
 import java.util.List;
@@ -37,6 +38,14 @@ public interface QueueFacade {
      * running session and the server's time. Its cost does not grow with the number of activities.
      */
     Board getBoard();
+
+    QueueSettings getQueueSettings();
+
+    /**
+     * Admin: replaces the queue settings after validating them (settings spec S-D5). A change applies from the
+     * next turn offer, cooldown or join.
+     */
+    QueueSettings updateQueueSettings(QueueSettings queueSettings);
 
     /** The queue of an activity that is on. */
     ActivityQueue getQueue(long activityId);

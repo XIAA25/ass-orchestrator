@@ -22,6 +22,7 @@ import com.ass.domain.queue.QueueEntryBuilder;
 import com.ass.domain.queue.QueueEntryStatus;
 import com.ass.domain.queue.QueuePlayer;
 import com.ass.domain.queue.QueuePlayerBuilder;
+import com.ass.domain.queue.QueueSettings;
 import com.ass.domain.queue.QueueStatus;
 import com.ass.domain.queue.QueueStatusBuilder;
 import com.ass.domain.user.User;
@@ -34,6 +35,7 @@ import com.ass.genericrepositories.CourtesyCooldownCoreRepository;
 import com.ass.genericrepositories.FairnessCreditCoreRepository;
 import com.ass.genericrepositories.PlayCoreRepository;
 import com.ass.genericrepositories.QueueEntryCoreRepository;
+import com.ass.genericrepositories.QueueSettingsCoreRepository;
 import com.ass.genericrepositories.QueueStateCoreRepository;
 import com.ass.services.UserService;
 import java.time.Clock;
@@ -48,7 +50,6 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -90,24 +91,10 @@ public class QueueService {
     @Autowired
     private Clock clock;
 
-    // How long a player has to accept a turn offer. Becomes an admin setting when settings exist.
-    @Value("${ass.queue.turn-offer-timeout:120s}")
-    private Duration turnOfferTimeout;
-
-    // Shorter, for a player who is playing on another activity: they are standing at that activity, and
-    // the others waiting should not lose two minutes if they ignore the offer.
-    @Value("${ass.queue.cross-activity-turn-offer-timeout:30s}")
-    private Duration crossActivityTurnOfferTimeout;
-
-    // After leaving an activity nobody was waiting for, a player waits this long before rejoining it, so
-    // others get a chance to join first. Becomes an admin setting when settings exist.
-    @Value("${ass.queue.courtesy-cooldown:10s}")
-    private Duration courtesyCooldown;
-
-    // Fair queue: a player joining more than this many cycles behind the activity's pace has the rest forgiven,
-    // so a catch-up gives at most this many extra turns. Becomes an admin setting when settings exist.
-    @Value("${ass.queue.max-catch-up-cycles:1}")
-    private int maxCatchUpCycles;
+    // The admin's settings (accept times, cooldown, maximum catch-up). Read where they are used, inside the
+    // transaction that holds the queue lock, so a change applies from the next offer, cooldown or join.
+    @Autowired
+    private QueueSettingsCoreRepository queueSettingsCoreRepository;
 
     @Transactional(readOnly = true)
     public List<ActivityOverview> listEnabledActivities() {
@@ -282,6 +269,22 @@ public class QueueService {
             closeQueue(activity);
         }
         offerFreeSeats();
+    }
+
+    @Transactional(readOnly = true)
+    public QueueSettings getSettings() {
+        return queueSettingsCoreRepository.find();
+    }
+
+    /**
+     * Admin: replaces the queue settings (already validated). Takes the queue lock first, so the change lands
+     * between two queue actions, never during one. Allowed while paused or without a session: it changes no queue
+     * state, only the next offers, cooldowns and joins.
+     */
+    @Transactional
+    public QueueSettings updateSettings(QueueSettings settings) {
+        queueEntryCoreRepository.lockAllQueues();
+        return queueSettingsCoreRepository.save(settings);
     }
 
     /** Admin: starts a session. Queue actions only work while a session runs. */
@@ -472,7 +475,7 @@ public class QueueService {
                 activityEntries,
                 QueueRules.fairnessCounts(
                         playCoreRepository.countCountedPlaysPerPlayer(sessionId, activityId), credits),
-                maxCatchUpCycles);
+                queueSettingsCoreRepository.find().maxCatchUpCycles());
         if (placement.forgivenCyclesAdded() > 0 || placement.caughtUp()) {
             FairnessCredit credit = credits.getOrDefault(
                     userId, FairnessCreditBuilder.builder().userId(userId).build());
@@ -517,11 +520,13 @@ public class QueueService {
         queueEntryCoreRepository.deleteAll(List.of(previous));
     }
 
-    // A player leaving an activity nobody is waiting for gets a courtesy cooldown on it (as in v2 and v3).
+    // A player leaving an activity nobody is waiting for gets a courtesy cooldown on it (as in v2 and v3), unless
+    // the admin switched the cooldown off (0 seconds).
     private void startCooldownIfNobodyWaits(
             long userId, long activityId, List<QueueEntry> activityEntries, Instant now) {
-        if (QueueRules.nobodyWaiting(activityEntries)) {
-            courtesyCooldownCoreRepository.save(userId, activityId, now.plus(courtesyCooldown));
+        int cooldownSeconds = queueSettingsCoreRepository.find().courtesyCooldownSeconds();
+        if (cooldownSeconds > 0 && QueueRules.nobodyWaiting(activityEntries)) {
+            courtesyCooldownCoreRepository.save(userId, activityId, now.plusSeconds(cooldownSeconds));
         }
     }
 
@@ -555,11 +560,12 @@ public class QueueService {
 
     private void offerFreeSeats() {
         Instant now = clock.instant();
+        QueueSettings settings = queueSettingsCoreRepository.find();
         List<QueueEntry> offers = QueueRules.offerFreeSeats(
                 activityCoreRepository.findAllEnabled(),
                 queueEntryCoreRepository.findAll(),
-                now.plus(turnOfferTimeout),
-                now.plus(crossActivityTurnOfferTimeout));
+                now.plusSeconds(settings.turnOfferSeconds()),
+                now.plusSeconds(settings.crossActivityTurnOfferSeconds()));
         if (!offers.isEmpty()) {
             queueEntryCoreRepository.saveAll(offers);
         }
@@ -685,7 +691,7 @@ public class QueueService {
                 .pausedSince(queueStateCoreRepository.findPausedSince().orElse(null))
                 .session(session.orElse(null))
                 .activities(activities)
-                .maxCatchUpCycles(maxCatchUpCycles)
+                .queueSettings(queueSettingsCoreRepository.find())
                 .build();
     }
 

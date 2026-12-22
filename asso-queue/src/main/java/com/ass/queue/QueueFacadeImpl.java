@@ -6,11 +6,13 @@ import com.ass.domain.queue.ActivityOverview;
 import com.ass.domain.queue.ActivityQueue;
 import com.ass.domain.queue.ArcadeSession;
 import com.ass.domain.queue.Board;
+import com.ass.domain.queue.QueueSettings;
 import com.ass.domain.queue.QueueStatus;
 import com.ass.domain.queue.SessionSummary;
 import com.ass.exceptions.ActivityNameAlreadyTakenException;
 import com.ass.exceptions.ActivityNotFoundException;
 import com.ass.exceptions.InvalidActivityException;
+import com.ass.exceptions.InvalidQueueSettingsException;
 import com.ass.facades.QueueFacade;
 import com.ass.genericrepositories.ActivityCoreRepository;
 import java.util.List;
@@ -25,6 +27,12 @@ public class QueueFacadeImpl implements QueueFacade {
     static final int CAPACITY_MIN = 1;
     static final int CAPACITY_MAX = 100;
     static final int MINIMUM_CYCLE_SECONDS_MAX = 3600;
+    static final int TURN_OFFER_SECONDS_MIN = 30;
+    static final int TURN_OFFER_SECONDS_MAX = 600;
+    static final int CROSS_ACTIVITY_TURN_OFFER_SECONDS_MIN = 10;
+    static final int CROSS_ACTIVITY_TURN_OFFER_SECONDS_MAX = 300;
+    static final int COURTESY_COOLDOWN_SECONDS_MAX = 300;
+    static final int MAX_CATCH_UP_CYCLES_MAX = 10;
 
     @Autowired
     private ActivityCoreRepository activityCoreRepository;
@@ -86,6 +94,17 @@ public class QueueFacadeImpl implements QueueFacade {
     @Override
     public Board getBoard() {
         return queueService.getBoard();
+    }
+
+    @Override
+    public QueueSettings getQueueSettings() {
+        return queueService.getSettings();
+    }
+
+    @Override
+    public QueueSettings updateQueueSettings(QueueSettings queueSettings) {
+        validate(queueSettings);
+        return queueService.updateSettings(queueSettings);
     }
 
     @Override
@@ -151,6 +170,39 @@ public class QueueFacadeImpl implements QueueFacade {
     @Override
     public ActivityQueue prioritize(long activityId, long userId) {
         return queueService.prioritize(activityId, userId);
+    }
+
+    private static void validate(QueueSettings settings) {
+        requireBetween(
+                settings.turnOfferSeconds(),
+                TURN_OFFER_SECONDS_MIN,
+                TURN_OFFER_SECONDS_MAX,
+                "Time to accept a turn must be between %d and %d seconds");
+        requireBetween(
+                settings.crossActivityTurnOfferSeconds(),
+                CROSS_ACTIVITY_TURN_OFFER_SECONDS_MIN,
+                CROSS_ACTIVITY_TURN_OFFER_SECONDS_MAX,
+                "Time to accept while playing elsewhere must be between %d and %d seconds");
+        if (settings.crossActivityTurnOfferSeconds() > settings.turnOfferSeconds()) {
+            throw new InvalidQueueSettingsException(
+                    "Time to accept while playing elsewhere cannot be longer than the time to accept a turn");
+        }
+        requireBetween(
+                settings.courtesyCooldownSeconds(),
+                0,
+                COURTESY_COOLDOWN_SECONDS_MAX,
+                "Courtesy cooldown must be between %d and %d seconds");
+        requireBetween(
+                settings.maxCatchUpCycles(),
+                0,
+                MAX_CATCH_UP_CYCLES_MAX,
+                "Maximum catch-up must be between %d and %d cycles");
+    }
+
+    private static void requireBetween(int value, int min, int max, String messageFormat) {
+        if (value < min || value > max) {
+            throw new InvalidQueueSettingsException(String.format(messageFormat, min, max));
+        }
     }
 
     /** Validates the editable fields and returns the trimmed name to store. */

@@ -22,13 +22,16 @@ public class BoardDtoMapper {
     @Autowired
     private QueuePlayerDtoMapper queuePlayerDtoMapper;
 
+    @Autowired
+    private QueueSettingsDtoMapper queueSettingsDtoMapper;
+
     public BoardDto toDto(Board board) {
         return BoardDtoBuilder.builder()
                 .now(board.now())
                 .pausedSince(board.pausedSince())
                 .session(board.session() == null ? null : arcadeSessionDtoMapper.toDto(board.session()))
                 .activities(board.activities().stream().map(this::toDto).toList())
-                .maxCatchUpCycles(board.maxCatchUpCycles())
+                .queueSettings(queueSettingsDtoMapper.toDto(board.queueSettings()))
                 .build();
     }
 

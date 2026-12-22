@@ -1,0 +1,30 @@
+# Runs every backend check on each pull request and on each merge to master: unit and integration tests
+# (Testcontainers starts PostgreSQL in Docker, which GitHub's Ubuntu runners provide) and the formatting check.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: microsoft
+          java-version: '21'
+          cache: maven
+      - name: Verify (tests and formatting)
+        run: ./mvnw -B verify

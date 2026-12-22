@@ -24,8 +24,8 @@
   The application refuses to start without it.
 - Claims: `sub` = user id, `token_type` = `access` or `refresh`, `iat`, `exp`. (Not `typ`, which
   JOSE already uses as a header parameter.) **The role is not in the
-  token.** Every authenticated request loads the user (one primary-key lookup). Deleting a user,
-  changing a role or, later, banning takes effect on the next request.
+  token.** Every authenticated request loads the user (one primary-key lookup). Banning a user or
+  changing a role takes effect on the next request.
 - Access token: 15 minutes. Refresh token: 30 days. Each refresh issues a new pair.
 
 ### Cookies
@@ -44,12 +44,13 @@
 | Method | Path | Access | Result |
 |--------|------|--------|--------|
 | `POST` | `/api/authentication/register` | public | `201`, cookies set (registering logs you in, as in v2), body = the user. `metaGameOptIn` (gacha and achievements together) is **required**: the player states the choice |
-| `POST` | `/api/authentication/login` | public | `200`, cookies set, body = the user |
-| `POST` | `/api/authentication/refresh` | refresh cookie | `200`, new cookie pair, body = the user; `401` if missing, invalid or user gone |
+| `POST` | `/api/authentication/login` | public | `200`, cookies set, body = the user; `409` for a banned player, only after the right password |
+| `POST` | `/api/authentication/refresh` | refresh cookie | `200`, new cookie pair, body = the user; `401` if missing, invalid, or the user is gone or banned |
 | `POST` | `/api/authentication/logout` | public | `204`, both cookies cleared |
-| `POST` | `/api/authentication/reset-password` | public | `200`, cookies set. Needs the username, the admin's code and the new password; `400` with one same answer for an unknown username and a wrong, used or expired code |
+| `POST` | `/api/authentication/reset-password` | public | `200`, cookies set. Needs the username, the admin's code and the new password; `400` with one same answer for an unknown username and a wrong, used or expired code; `409` for a banned player |
 | `PUT` | `/api/users/me/password` | `ADMIN`, `PLAYER` | `204`. Needs the current password; `400` when it is wrong (a `401` would make the dashboard refresh its tokens), `409` for an admin |
 | `POST` | `/api/admin/users/{id}/password-reset-code` | `ADMIN` | `201`, the code and its expiry; `409` when the user is an admin |
+| `POST` | `/api/admin/users/{id}/ban`, `/unban` | `ADMIN` | `200`, the user; `ban` is `409` for an admin. Repeating either changes nothing |
 | `GET` | `/api/users/me` | `ADMIN`, `PLAYER` | `200`, the current user |
 
 Errors are RFC 9457 problem details: `400` validation, `401` bad credentials or missing/invalid
@@ -99,7 +100,7 @@ calls are authenticated.
 ## Consequences
 
 - **Known limitation:** tokens are stateless. Logging out clears the cookies on that device, but a
-  copied refresh token stays valid until it expires (30 days), unless the user is deleted. A
+  copied refresh token stays valid until it expires (30 days), unless the user is banned. A
   server-side revocation mechanism would need a new decision. **Changing or resetting a password does not log out
   other devices** for the same reason (decided 2026-12-22: not worth a counter in every token and check).
 - No brute-force protection (rate limiting) yet. Acceptable on a LAN; revisit for internet-exposed

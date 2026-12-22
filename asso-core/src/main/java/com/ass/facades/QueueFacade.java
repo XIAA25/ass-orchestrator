@@ -93,6 +93,12 @@ public interface QueueFacade {
     /** Admin: removes the player from the activity's queue; a play is ended and recorded as kicked. */
     ActivityQueue kick(long activityId, long userId);
 
+    /**
+     * For a ban: removes the player from every queue; a play is ended and recorded as kicked. Unlike a kick, allowed
+     * while the queues are paused or no session runs. Keeps the queue lock until the caller's transaction ends.
+     */
+    void removeFromEveryQueue(long userId);
+
     /** Admin: adds the player to the queue like a join (fair place), ignoring their courtesy cooldown. */
     ActivityQueue add(long activityId, long userId);
 

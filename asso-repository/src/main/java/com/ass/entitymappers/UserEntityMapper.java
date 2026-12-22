@@ -14,6 +14,7 @@ public class UserEntityMapper {
                 .username(userEntity.getUsername())
                 .role(userEntity.getRole())
                 .metaGameOptIn(userEntity.isMetaGameOptIn())
+                .bannedAt(userEntity.getBannedAt())
                 .build();
     }
 
@@ -24,6 +25,7 @@ public class UserEntityMapper {
                 .passwordHash(passwordHash)
                 .role(user.role())
                 .metaGameOptIn(user.metaGameOptIn())
+                .bannedAt(user.bannedAt())
                 .build();
         userEntity.setId(user.id());
         return userEntity;

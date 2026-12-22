@@ -168,6 +168,11 @@ public class QueueFacadeImpl implements QueueFacade {
     }
 
     @Override
+    public void removeFromEveryQueue(long userId) {
+        queueService.removeFromEveryQueue(userId);
+    }
+
+    @Override
     public ActivityQueue add(long activityId, long userId) {
         return queueService.add(activityId, userId);
     }

@@ -11,6 +11,7 @@ import com.ass.exceptions.AdminPasswordNotChangeableException;
 import com.ass.exceptions.InvalidCredentialsException;
 import com.ass.exceptions.InvalidPasswordResetCodeException;
 import com.ass.exceptions.InvalidTokenException;
+import com.ass.exceptions.UserBannedException;
 import com.ass.exceptions.UserNotFoundException;
 import com.ass.exceptions.WrongCurrentPasswordException;
 import com.ass.genericrepositories.TokenManager;
@@ -81,7 +82,9 @@ public class AuthenticationService {
 
     public AuthenticationResult refresh(String refreshToken) {
         long userId = tokenManager.resolveRefreshToken(refreshToken).orElseThrow(InvalidTokenException::new);
-        User user = userService.findById(userId).orElseThrow(InvalidTokenException::new);
+        // A banned player is simply logged out here; logging in again tells them why.
+        User user =
+                userService.findById(userId).filter(found -> !found.isBanned()).orElseThrow(InvalidTokenException::new);
         return authenticated(user);
     }
 
@@ -145,7 +148,12 @@ public class AuthenticationService {
         }
     }
 
+    // Every way in passes here, after the password or code was checked: only its owner learns that an account is
+    // banned.
     private AuthenticationResult authenticated(User user) {
+        if (user.isBanned()) {
+            throw new UserBannedException();
+        }
         return AuthenticationResultBuilder.builder()
                 .user(user)
                 .tokens(tokenManager.issue(user.id()))

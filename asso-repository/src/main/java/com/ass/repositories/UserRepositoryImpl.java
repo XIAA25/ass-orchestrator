@@ -90,6 +90,13 @@ public class UserRepositoryImpl implements UserCoreRepository {
     }
 
     @Override
+    public void updateBannedAt(long id, Instant bannedAt) {
+        UserEntity userEntity = existing(id);
+        userEntity.setBannedAt(bannedAt);
+        userRepository.save(userEntity);
+    }
+
+    @Override
     public User create(User user, String passwordHash) {
         try {
             // Flush now so a unique-index violation surfaces here, where it can be translated.

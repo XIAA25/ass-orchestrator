@@ -30,6 +30,7 @@ import com.ass.domain.queue.QueueStatusBuilder;
 import com.ass.domain.user.User;
 import com.ass.exceptions.ActivityNotFoundException;
 import com.ass.exceptions.QueueActionNotAllowedException;
+import com.ass.exceptions.UserBannedException;
 import com.ass.exceptions.UserNotFoundException;
 import com.ass.genericrepositories.ActivityCoreRepository;
 import com.ass.genericrepositories.ActivityOrderCoreRepository;
@@ -157,6 +158,7 @@ public class QueueService {
     public ActivityQueue join(long activityId, long userId) {
         lockQueuesWhileRunning();
         enabledActivity(activityId);
+        requireAllowedToPlay(userId);
         List<QueueEntry> activityEntries = queueEntryCoreRepository.findByActivityId(activityId);
         if (activityEntries.stream().anyMatch(entry -> entry.userId() == userId)) {
             throw new QueueActionNotAllowedException("You are already in this queue");
@@ -414,12 +416,41 @@ public class QueueService {
         return view(activityId);
     }
 
+    /**
+     * For a ban: the player leaves every queue, whatever their state. Allowed at any time. While paused, a play's time
+     * counts only up to the pause, as when a session ends, and the free seats are offered when the queues resume.
+     */
+    @Transactional
+    public void removeFromEveryQueue(long userId) {
+        queueEntryCoreRepository.lockAllQueues();
+        List<QueueEntry> entries = queueEntryCoreRepository.findAll().stream()
+                .filter(entry -> entry.userId() == userId)
+                .toList();
+        Instant now = clock.instant();
+        Optional<Instant> pausedSince = queueStateCoreRepository.findPausedSince();
+        List<Play> plays = new ArrayList<>();
+        for (QueueEntry entry : entries) {
+            if (entry.status() == QueueEntryStatus.PLAYING) {
+                Activity activity = activityCoreRepository
+                        .findById(entry.activityId())
+                        .orElseThrow(() -> new ActivityNotFoundException(entry.activityId()));
+                plays.add(endPlay(
+                        entry, activity, PlayEndReason.KICKED, now, pausedSince.orElse(now), runningSessionId()));
+            }
+        }
+        playCoreRepository.saveAll(plays);
+        queueEntryCoreRepository.deleteAll(entries);
+        if (pausedSince.isEmpty()) {
+            offerFreeSeats();
+        }
+    }
+
     /** Admin: adds the player to the queue like a join (at their fair place), ignoring their courtesy cooldown. */
     @Transactional
     public ActivityQueue add(long activityId, long userId) {
         lockQueuesWhileRunning();
         enabledActivity(activityId);
-        existingUser(userId);
+        requireAllowedToPlay(userId);
         List<QueueEntry> activityEntries = queueEntryCoreRepository.findByActivityId(activityId);
         if (activityEntries.stream().anyMatch(entry -> entry.userId() == userId)) {
             throw new QueueActionNotAllowedException("That player is already in this queue");
@@ -439,7 +470,7 @@ public class QueueService {
     public ActivityQueue setPlaying(long activityId, long userId) {
         lockQueuesWhileRunning();
         Activity activity = enabledActivity(activityId);
-        existingUser(userId);
+        requireAllowedToPlay(userId);
         List<QueueEntry> activityEntries = queueEntryCoreRepository.findByActivityId(activityId);
         Optional<QueueEntry> ownEntry = activityEntries.stream()
                 .filter(entry -> entry.userId() == userId)
@@ -664,8 +695,12 @@ public class QueueService {
                 .orElseThrow(() -> new ActivityNotFoundException(activityId));
     }
 
-    private void existingUser(long userId) {
-        userService.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+    // Checked with the queue lock held, which a ban takes too: a request let in just before the ban is refused here.
+    private void requireAllowedToPlay(long userId) {
+        User user = userService.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        if (user.isBanned()) {
+            throw new UserBannedException();
+        }
     }
 
     private QueueEntry entryOf(long activityId, long userId) {

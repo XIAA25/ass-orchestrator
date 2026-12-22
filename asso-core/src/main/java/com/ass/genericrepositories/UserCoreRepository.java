@@ -37,6 +37,9 @@ public interface UserCoreRepository {
     /** Must run in a transaction. Throws {@link com.ass.exceptions.UserNotFoundException} for an unknown user. */
     void updateDiscordUserId(long id, String discordUserId);
 
+    /** Must run in a transaction. Null lifts the ban. Throws {@link com.ass.exceptions.UserNotFoundException}. */
+    void updateBannedAt(long id, Instant bannedAt);
+
     /**
      * Persists a new user. Throws {@link com.ass.exceptions.UsernameAlreadyTakenException} when the
      * database's case-insensitive unique index rejects the username (concurrent registrations).

@@ -15,6 +15,7 @@ public class UserDtoMapper {
                 .username(user.username())
                 .role(user.role().name())
                 .metaGameOptIn(user.metaGameOptIn())
+                .bannedAt(user.bannedAt())
                 .build();
     }
 }

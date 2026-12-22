@@ -1,6 +1,7 @@
 package com.ass.controllers;
 
 import com.ass.exceptions.ActivityNameAlreadyTakenException;
+import com.ass.exceptions.AdminNotBannableException;
 import com.ass.exceptions.AdminPasswordNotChangeableException;
 import com.ass.exceptions.ImageTooLargeException;
 import com.ass.exceptions.InvalidActivityException;
@@ -16,6 +17,7 @@ import com.ass.exceptions.InvalidTokenException;
 import com.ass.exceptions.InvalidUsernameException;
 import com.ass.exceptions.NotFoundException;
 import com.ass.exceptions.QueueActionNotAllowedException;
+import com.ass.exceptions.UserBannedException;
 import com.ass.exceptions.UsernameAlreadyTakenException;
 import com.ass.exceptions.WrongCurrentPasswordException;
 import org.springframework.http.HttpStatus;
@@ -56,8 +58,10 @@ public class RestExceptionHandler {
     @ExceptionHandler({
         UsernameAlreadyTakenException.class,
         ActivityNameAlreadyTakenException.class,
+        AdminNotBannableException.class,
         AdminPasswordNotChangeableException.class,
-        QueueActionNotAllowedException.class
+        QueueActionNotAllowedException.class,
+        UserBannedException.class
     })
     public ProblemDetail handleConflict(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());

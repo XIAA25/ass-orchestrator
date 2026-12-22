@@ -32,6 +32,10 @@
             <artifactId>asso-queue</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.ass</groupId>
+            <artifactId>asso-discord</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-flyway</artifactId>
         </dependency>

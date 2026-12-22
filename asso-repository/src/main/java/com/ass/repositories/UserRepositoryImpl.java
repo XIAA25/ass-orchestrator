@@ -1,7 +1,9 @@
 package com.ass.repositories;
 
 import com.ass.domain.user.User;
+import com.ass.entities.UserEntity;
 import com.ass.entitymappers.UserEntityMapper;
+import com.ass.exceptions.UserNotFoundException;
 import com.ass.exceptions.UsernameAlreadyTakenException;
 import com.ass.genericrepositories.UserCoreRepository;
 import java.util.Collection;
@@ -50,6 +52,18 @@ public class UserRepositoryImpl implements UserCoreRepository {
     @Override
     public Optional<String> findPasswordHashById(long id) {
         return userRepository.findPasswordHashById(id);
+    }
+
+    @Override
+    public Optional<String> findDiscordUserIdById(long id) {
+        return userRepository.findDiscordUserIdById(id);
+    }
+
+    @Override
+    public void updateDiscordUserId(long id, String discordUserId) {
+        UserEntity userEntity = userRepository.findById(id).orElseThrow(() -> new UserNotFoundException(id));
+        userEntity.setDiscordUserId(discordUserId);
+        userRepository.save(userEntity);
     }
 
     @Override

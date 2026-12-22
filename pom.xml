@@ -25,6 +25,7 @@
         <module>asso-security</module>
         <module>asso-rest</module>
         <module>asso-queue</module>
+        <module>asso-discord</module>
         <module>asso-application</module>
     </modules>
 
@@ -63,6 +64,11 @@
             <dependency>
                 <groupId>com.ass</groupId>
                 <artifactId>asso-queue</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.ass</groupId>
+                <artifactId>asso-discord</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

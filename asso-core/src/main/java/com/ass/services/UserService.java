@@ -4,6 +4,7 @@ import com.ass.domain.user.Role;
 import com.ass.domain.user.User;
 import com.ass.domain.user.UserBuilder;
 import com.ass.domain.user.UserRegistration;
+import com.ass.exceptions.InvalidDiscordUserIdException;
 import com.ass.exceptions.InvalidPasswordException;
 import com.ass.exceptions.InvalidUsernameException;
 import com.ass.exceptions.UsernameAlreadyTakenException;
@@ -16,11 +17,13 @@ import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UserService {
 
     private static final Pattern USERNAME_PATTERN = Pattern.compile("[A-Za-z0-9_.-]{3,32}");
+    private static final Pattern DISCORD_USER_ID_PATTERN = Pattern.compile("[0-9]{15,25}");
     private static final int PASSWORD_MIN_LENGTH = 8;
 
     // BCrypt only reads the first 72 bytes of its input; Spring Security rejects longer input instead of truncating.
@@ -56,6 +59,20 @@ public class UserService {
 
     public Optional<User> findByUsername(String username) {
         return userCoreRepository.findByUsernameIgnoreCase(normalizeUsername(username));
+    }
+
+    public Optional<String> findDiscordUserId(long id) {
+        return userCoreRepository.findDiscordUserIdById(id);
+    }
+
+    /** Sets where the user gets Discord messages; null turns them off. */
+    @Transactional
+    public void updateDiscordUserId(long id, String discordUserId) {
+        if (discordUserId != null
+                && !DISCORD_USER_ID_PATTERN.matcher(discordUserId).matches()) {
+            throw new InvalidDiscordUserIdException();
+        }
+        userCoreRepository.updateDiscordUserId(id, discordUserId);
     }
 
     static boolean isPasswordWithinHashLimit(String password) {

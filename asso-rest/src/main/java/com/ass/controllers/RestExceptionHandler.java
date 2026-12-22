@@ -6,6 +6,7 @@ import com.ass.exceptions.InvalidActivityException;
 import com.ass.exceptions.InvalidActivityOrderException;
 import com.ass.exceptions.InvalidBrandingException;
 import com.ass.exceptions.InvalidCredentialsException;
+import com.ass.exceptions.InvalidDiscordUserIdException;
 import com.ass.exceptions.InvalidImageException;
 import com.ass.exceptions.InvalidPasswordException;
 import com.ass.exceptions.InvalidQueueSettingsException;
@@ -34,6 +35,7 @@ public class RestExceptionHandler {
         InvalidActivityException.class,
         InvalidActivityOrderException.class,
         InvalidBrandingException.class,
+        InvalidDiscordUserIdException.class,
         InvalidQueueSettingsException.class,
         InvalidImageException.class
     })

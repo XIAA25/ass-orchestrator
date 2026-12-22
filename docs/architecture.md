@@ -32,8 +32,9 @@ flowchart TB
     G[asso-gacha]
     D[asso-dinner]
     A[asso-achievements]
+    DC[asso-discord<br/>outbound adapter: Discord bot]
 
-    APP --> REST & SEC & REPO & Q & G & D & A
+    APP --> REST & SEC & REPO & Q & G & D & A & DC
     REST --> CORE
     SEC --> CORE
     REPO --> CORE
@@ -41,6 +42,7 @@ flowchart TB
     G --> CORE
     D --> CORE
     A --> CORE
+    DC --> CORE
 ```
 
 An arrow means a Maven dependency. **Only `asso-application` depends on the adapter and feature
@@ -55,6 +57,7 @@ modules**, so that it can wire them together at runtime.
 | `asso-rest` | `asso-core` | `asso-repository`, `asso-security`, feature modules |
 | `asso-security` | `asso-core` | `asso-rest`, `asso-repository`, feature modules |
 | `asso-queue`, `asso-gacha`, `asso-dinner`, `asso-achievements` | `asso-core` | each other, `asso-rest`, `asso-repository` |
+| `asso-discord` | `asso-core` | any other `asso-*` module |
 | `asso-application` | all modules | — |
 
 Maven enforces this: a module cannot import from a module it does not depend on. Do not "fix" a
@@ -69,6 +72,7 @@ compile error by adding a forbidden dependency.
 | `asso-rest` | `*Controller`, `*Dto`, `*DtoMapper`, `@ControllerAdvice` exception handling. No business services. |
 | `asso-security` | Spring Security filter chain, authentication token issuing and validation, auth cookies, the password encoder bean. Implements security ports declared in `asso-core` (as in the reference project). The login controller in `asso-rest` uses those ports, never this module directly. |
 | `asso-<feature>` | The feature's business logic: the facade implementation (`*FacadeImpl`), internal services, state machines, schedulers that belong to the feature (for example turn-offer timeouts in `asso-queue`). |
+| `asso-discord` | The outbound adapter for Discord: implements the `DiscordMessenger` port and turns events into direct messages. No queue rules. |
 | `asso-application` | `App` (the `@SpringBootApplication`), application configuration and profiles, `db/migration/*.sql`, `AbstractIntegrationTest` and integration tests. |
 
 ## Feature facades
@@ -117,6 +121,10 @@ Rules:
   or synchronous) **and** what happens if the listener fails: is the reaction lost, retried or
   recomputable? (reference project rule: do not silently lose work.) Prefer reactions that can be recomputed
   from durable facts (see [achievements design note](../../docs/product/achievements.md#design-note-proposed-to-validate-when-this-module-is-designed)).
+- **`TurnOffered`** (published by `QueueService` wherever free seats are offered; `asso-discord` sends "it's your turn"):
+  `AFTER_COMMIT` and in the background, so Discord never holds the queue lock and a rolled-back turn is never
+  announced. A failed message is **lost on purpose**: logged, not retried (it would announce a turn that is gone), and
+  the board shows the turn anyway. Not published for a turn a player's own join got them.
 - **Open:** which feature owns the currency wallet (gacha, or core because both gacha and achievements
   write to it).
 

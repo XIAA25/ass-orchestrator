@@ -16,6 +16,9 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     @Query("select u.passwordHash from UserEntity u where u.id = :id")
     Optional<String> findPasswordHashById(@Param("id") Long id);
 
+    @Query("select u.discordUserId from UserEntity u where u.id = :id")
+    Optional<String> findDiscordUserIdById(@Param("id") Long id);
+
     @Query("select u from UserEntity u order by lower(u.username)")
     List<UserEntity> findAllOrderByUsername();
 }

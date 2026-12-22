@@ -10,6 +10,9 @@ import com.ass.exceptions.InvalidUsernameException;
 import com.ass.exceptions.UsernameAlreadyTakenException;
 import com.ass.genericrepositories.UserCoreRepository;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -29,11 +32,17 @@ public class UserService {
     // BCrypt only reads the first 72 bytes of its input; Spring Security rejects longer input instead of truncating.
     static final int PASSWORD_MAX_BYTES = 72;
 
+    // The page asks something every few seconds: once a minute is precise enough, and saves nearly every write.
+    private static final Duration LAST_SEEN_PRECISION = Duration.ofMinutes(1);
+
     @Autowired
     private UserCoreRepository userCoreRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private Clock clock;
 
     public User registerPlayer(UserRegistration registration) {
         return create(registration, Role.PLAYER);
@@ -63,6 +72,24 @@ public class UserService {
 
     public Optional<String> findDiscordUserId(long id) {
         return userCoreRepository.findDiscordUserIdById(id);
+    }
+
+    /** Notes that the user has the page open. Called for every request; writes at most once a minute. */
+    @Transactional
+    public void recordSeen(User user) {
+        Instant now = clock.instant();
+        if (user.lastSeenAt() == null
+                || !user.lastSeenAt().plus(LAST_SEEN_PRECISION).isAfter(now)) {
+            userCoreRepository.updateLastSeenAt(user.id(), now);
+        }
+    }
+
+    public List<String> findDiscordUserIds(Collection<Long> ids) {
+        return userCoreRepository.findDiscordUserIdsByIds(ids);
+    }
+
+    public List<String> findDiscordUserIdsSeenSince(Instant since) {
+        return userCoreRepository.findDiscordUserIdsSeenSince(since);
     }
 
     /** Sets where the user gets Discord messages; null turns them off. */

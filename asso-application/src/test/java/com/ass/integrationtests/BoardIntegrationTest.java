@@ -113,6 +113,8 @@ class BoardIntegrationTest extends AbstractIntegrationTest {
         startSession();
         Player viewer = player("viewer");
         populate(2, 1);
+        // The first request of a minute also notes that the viewer is there: one statement more, whatever the size.
+        statementsForOneBoardRequest(viewer.cookie());
         long small = statementsForOneBoardRequest(viewer.cookie());
 
         populate(8, 3);

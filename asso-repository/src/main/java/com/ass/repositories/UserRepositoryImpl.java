@@ -90,6 +90,21 @@ public class UserRepositoryImpl implements UserCoreRepository {
     }
 
     @Override
+    public List<String> findDiscordUserIdsByIds(Collection<Long> ids) {
+        return userRepository.findDiscordUserIdsByIds(ids);
+    }
+
+    @Override
+    public List<String> findDiscordUserIdsSeenSince(Instant since) {
+        return userRepository.findDiscordUserIdsSeenSince(since);
+    }
+
+    @Override
+    public void updateLastSeenAt(long id, Instant lastSeenAt) {
+        userRepository.updateLastSeenAt(id, lastSeenAt);
+    }
+
+    @Override
     public void updateBannedAt(long id, Instant bannedAt) {
         UserEntity userEntity = existing(id);
         userEntity.setBannedAt(bannedAt);

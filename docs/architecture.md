@@ -1,6 +1,6 @@
 # Backend Architecture — ass-orchestrator
 
-> Recorded: 2026-12-21 · Status: implemented so far: `asso-core`, `asso-repository`, `asso-security`, `asso-rest`, `asso-application`, and `asso-queue` (activities, the fair queue, pause, courtesy cooldown, admin queue actions, sessions and the board read by the dashboard, behind `QueueFacade`). Core services so far: users, branding (`BrandingService`, the `branding` table) and images (`ImageService`, the `image` table, ADR-004). The other feature modules are added with their step. Decisions: [ADR-002](./decisions/ADR-002-modular-orchestrator.md), [ADR-003](./decisions/ADR-003-postgresql.md), [ADR-004](./decisions/ADR-004-images-in-database.md), [ADR-005](./decisions/ADR-005-reference-conventions.md)
+> Recorded: 2026-12-21 · Status: implemented so far: `asso-core`, `asso-repository`, `asso-security`, `asso-rest`, `asso-application`, `asso-queue` (activities, the fair queue, pause, courtesy cooldown, admin queue actions, sessions and the board read by the dashboard, behind `QueueFacade`), `asso-discord`, and `asso-dinner` (the dinner poll and its restaurants, behind `DinnerFacade`). Core services so far: users, branding (`BrandingService`, the `branding` table) and images (`ImageService`, the `image` table, ADR-004). The other feature modules are added with their step. Decisions: [ADR-002](./decisions/ADR-002-modular-orchestrator.md), [ADR-003](./decisions/ADR-003-postgresql.md), [ADR-004](./decisions/ADR-004-images-in-database.md), [ADR-005](./decisions/ADR-005-reference-conventions.md)
 
 Update this document **in the same change** whenever module boundaries, facades, ports, data
 ownership or dependency rules change. The same applies to the diagrams.
@@ -125,6 +125,8 @@ Rules:
   `AFTER_COMMIT` and in the background, so Discord never holds the queue lock and a rolled-back turn is never
   announced. A failed message is **lost on purpose**: logged, not retried (it would announce a turn that is gone), and
   the board shows the turn anyway. Not published for a turn a player's own join got them.
+- **`DinnerVotingStarted`** and **`DinnerOrderingOpened`** (published by `DinnerService`; `asso-discord` tells the players
+  who are around, then the ones who voted): the same phase and the same loss on failure as `TurnOffered`.
 - **Open:** which feature owns the currency wallet (gacha, or core because both gacha and achievements
   write to it).
 
@@ -159,6 +161,13 @@ join, are pure functions in `asso-queue`'s `QueueRules`, called by `QueueService
 queue's stored state (`queue_fairness_credit`, behind the `FairnessCreditCoreRepository` port) is changed
 under the same lock. Each player's order of the activities (`queue_activity_order`) is written under it too, but is
 only read to sort the board: seats are always offered in the order of the activities' names, the same for everyone.
+
+**Dinner: one lock too**, with its own key (`DinnerCoreRepository.lockDinner()`), taken first by every change to the poll,
+the restaurants and the dinner settings. A vote therefore never lands in a phase that is just ending, and a phase ends
+once. It never waits for the queues. `DinnerDeadlineScheduler` ends a phase whose stored deadline has passed.
+
+**Last seen** (`app_user.last_seen_at`, a core column): the token filter notes each authenticated request through
+`UserService.recordSeen`, which writes at most once a minute. The dinner poll uses it to know who is around.
 
 ## Real-time updates: polling (DECIDED 2026-12-22)
 

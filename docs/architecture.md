@@ -110,7 +110,7 @@ Features never depend on each other's modules. They interact in one of two ways,
 
 | Mechanism | Use when | Example |
 |-----------|----------|---------|
-| **Call another feature's facade** | The caller needs an answer or a guaranteed effect now | Prestige (achievements) grants currency (gacha) |
+| **Call another feature's facade** | The caller needs an answer or a guaranteed effect now | Banning a player (core) removes them from every queue (`QueueFacade`) |
 | **Domain event** (record in `asso-core`, Spring `ApplicationEventPublisher`) | Notifying a fact that others may react to | `queue` publishes "cycle completed"; `achievements` reacts |
 
 Rules:
@@ -120,15 +120,15 @@ Rules:
 - For every event listener, document the transaction phase (`@TransactionalEventListener(AFTER_COMMIT)`
   or synchronous) **and** what happens if the listener fails: is the reaction lost, retried or
   recomputable? (reference project rule: do not silently lose work.) Prefer reactions that can be recomputed
-  from durable facts (see [achievements design note](../../docs/product/achievements.md#design-note-proposed-to-validate-when-this-module-is-designed)).
+  from durable facts (see [achievements A-D9](../../docs/product/achievements.md#a-d9--progress-comes-from-the-recorded-plays)).
 - **`TurnOffered`** (published by `QueueService` wherever free seats are offered; `asso-discord` sends "it's your turn"):
   `AFTER_COMMIT` and in the background, so Discord never holds the queue lock and a rolled-back turn is never
   announced. A failed message is **lost on purpose**: logged, not retried (it would announce a turn that is gone), and
   the board shows the turn anyway. Not published for a turn a player's own join got them.
 - **`DinnerVotingStarted`** and **`DinnerOrderingOpened`** (published by `DinnerService`; `asso-discord` tells the players
   who are around, then the ones who voted): the same phase and the same loss on failure as `TurnOffered`.
-- **Open:** which feature owns the currency wallet (gacha, or core because both gacha and achievements
-  write to it).
+- **The currency belongs to core** (decided 2026-12-22, not built yet): achievements and gacha both write to it, and
+  neither depends on the other ([achievements A-D8](../../docs/product/achievements.md#a-d8--the-currency)).
 
 ## Data ownership
 

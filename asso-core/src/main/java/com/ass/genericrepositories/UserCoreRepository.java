@@ -37,6 +37,9 @@ public interface UserCoreRepository {
     /** Must run in a transaction. Throws {@link com.ass.exceptions.UserNotFoundException} for an unknown user. */
     void updateDiscordUserId(long id, String discordUserId);
 
+    /** Must run in a transaction. Throws {@link com.ass.exceptions.UserNotFoundException} for an unknown user. */
+    void updateMetaGameOptIn(long id, boolean metaGameOptIn);
+
     /** Those of these users who get Discord messages and are not banned. */
     List<String> findDiscordUserIdsByIds(Collection<Long> ids);
 

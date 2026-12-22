@@ -12,9 +12,13 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.DynamicUpdate;
 
 // "user" is a reserved word in PostgreSQL, hence app_user.
+// @DynamicUpdate writes only the changed columns. By default every column is written, so saving a Discord id read just
+// before a ban would put the old "not banned" back.
 @Entity
+@DynamicUpdate
 @Table(name = "app_user")
 @Getter
 @Setter
@@ -44,4 +48,7 @@ public class UserEntity extends BaseEntity {
 
     @Column(name = "password_reset_code_expires_at")
     private Instant passwordResetCodeExpiresAt;
+
+    @Column(name = "banned_at")
+    private Instant bannedAt;
 }

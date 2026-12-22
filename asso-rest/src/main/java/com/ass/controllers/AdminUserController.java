@@ -6,6 +6,7 @@ import com.ass.dto.PasswordResetCodeDtoBuilder;
 import com.ass.dto.UserDto;
 import com.ass.dtomappers.UserDtoMapper;
 import com.ass.services.AuthenticationService;
+import com.ass.services.BanService;
 import com.ass.services.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -32,13 +33,32 @@ public class AdminUserController {
     private AuthenticationService authenticationService;
 
     @Autowired
+    private BanService banService;
+
+    @Autowired
     private UserDtoMapper userDtoMapper;
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Every user, sorted by username, e.g. to pick a player to add to a queue")
+    @Operation(summary = "Every user, banned ones too, sorted by username")
     public List<UserDto> listUsers() {
         return userService.listUsers().stream().map(userDtoMapper::toDto).toList();
+    }
+
+    @PostMapping("/{userId}/ban")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(
+            summary = "Ban a player: they leave every queue and cannot log in until unbanned. Not for admins: 409",
+            description = "Allowed at any time, also while the queues are paused or no session runs.")
+    public UserDto ban(@PathVariable long userId) {
+        return userDtoMapper.toDto(banService.ban(userId));
+    }
+
+    @PostMapping("/{userId}/unban")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Lift a ban: the player can log in and play again")
+    public UserDto unban(@PathVariable long userId) {
+        return userDtoMapper.toDto(banService.unban(userId));
     }
 
     @PostMapping("/{userId}/password-reset-code")

@@ -20,7 +20,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Authenticates a request from its access-token cookie. The user is loaded from the database on
- * every request (the role is not in the token), so deleting a user or changing a role takes effect
+ * every request (the role is not in the token), so banning a user or changing a role takes effect
  * immediately. A missing or invalid token leaves the request anonymous; each endpoint's
  * {@code @PreAuthorize} then decides.
  */
@@ -42,7 +42,8 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
         Optional<User> user = authenticationCookieManagerImpl
                 .readAccessToken(request)
                 .flatMap(tokenManager::resolveAccessToken)
-                .flatMap(userService::findById);
+                .flatMap(userService::findById)
+                .filter(found -> !found.isBanned());
         user.ifPresent(TokenAuthenticationFilter::authenticate);
         filterChain.doFilter(request, response);
     }

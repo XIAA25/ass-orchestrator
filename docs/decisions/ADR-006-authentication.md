@@ -48,8 +48,8 @@
 | `POST` | `/api/authentication/refresh` | refresh cookie | `200`, new cookie pair, body = the user; `401` if missing, invalid or user gone |
 | `POST` | `/api/authentication/logout` | public | `204`, both cookies cleared |
 | `POST` | `/api/authentication/reset-password` | public | `200`, cookies set. Needs the username, the admin's code and the new password; `400` with one same answer for an unknown username and a wrong, used or expired code |
-| `PUT` | `/api/users/me/password` | `ADMIN`, `PLAYER` | `204`. Needs the current password; `400` when it is wrong (a `401` would make the dashboard refresh its tokens) |
-| `POST` | `/api/admin/users/{id}/password-reset-code` | `ADMIN` | `201`, the code and its expiry |
+| `PUT` | `/api/users/me/password` | `ADMIN`, `PLAYER` | `204`. Needs the current password; `400` when it is wrong (a `401` would make the dashboard refresh its tokens), `409` for an admin |
+| `POST` | `/api/admin/users/{id}/password-reset-code` | `ADMIN` | `201`, the code and its expiry; `409` when the user is an admin |
 | `GET` | `/api/users/me` | `ADMIN`, `PLAYER` | `200`, the current user |
 
 Errors are RFC 9457 problem details: `400` validation, `401` bad credentials or missing/invalid
@@ -71,7 +71,8 @@ token, `409` username taken. Login answers unknown username and wrong password w
 
 On application start, if `ADMIN_USERNAME` and `ADMIN_PASSWORD` are both set and no user with that
 username exists, the orchestrator creates it with role `ADMIN`, opted in to the meta-game. An existing user
-is never modified. If the variables are absent, startup logs a warning and continues.
+is never modified. **An admin's password cannot be changed or reset in the app** (decided 2026-12-22): it stays the
+one in the configuration, which the admin owns. If the variables are absent, startup logs a warning and continues.
 
 ### Endpoint authorization
 

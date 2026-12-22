@@ -22,8 +22,11 @@ public interface UserCoreRepository {
     /** Must run in a transaction. Also clears the user's reset code: it was for the password being replaced. */
     void updatePasswordHash(long id, String passwordHash);
 
-    /** The hash of the user's reset code, if they have one that is still valid at {@code now}. */
-    Optional<String> findPasswordResetCodeHash(long id, Instant now);
+    /**
+     * The hash of the user's reset code, if they have one that is still valid at {@code now}. Must run in the
+     * transaction that uses the code: the user stays locked until it ends, so a code sent twice at once works once.
+     */
+    Optional<String> findPasswordResetCodeHashForUpdate(long id, Instant now);
 
     /** Must run in a transaction. Replaces the user's previous code, if any. */
     void updatePasswordResetCode(long id, String codeHash, Instant expiresAt);

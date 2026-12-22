@@ -4,8 +4,10 @@ import com.ass.domain.authentication.AuthenticationResult;
 import com.ass.domain.authentication.AuthenticationResultBuilder;
 import com.ass.domain.authentication.PasswordResetCode;
 import com.ass.domain.authentication.PasswordResetCodeBuilder;
+import com.ass.domain.user.Role;
 import com.ass.domain.user.User;
 import com.ass.domain.user.UserRegistration;
+import com.ass.exceptions.AdminPasswordNotChangeableException;
 import com.ass.exceptions.InvalidCredentialsException;
 import com.ass.exceptions.InvalidPasswordResetCodeException;
 import com.ass.exceptions.InvalidTokenException;
@@ -83,9 +85,10 @@ public class AuthenticationService {
         return authenticated(user);
     }
 
-    /** A user replaces their own password. Their other devices stay logged in (accounts spec, Au-D5). */
+    /** A player replaces their own password; an admin cannot. Their other devices stay logged in (accounts spec, Au-D5). */
     @Transactional
     public void changePassword(long userId, String currentPassword, String newPassword) {
+        requirePasswordChangeable(userId);
         String passwordHash =
                 userCoreRepository.findPasswordHashById(userId).orElseThrow(() -> new UserNotFoundException(userId));
         if (!UserService.isPasswordWithinHashLimit(currentPassword)
@@ -97,11 +100,12 @@ public class AuthenticationService {
     }
 
     /**
-     * Admin: a code for a user who forgot their password. The admin recognised them in person and passes it on. It
+     * Admin: a code for a player who forgot their password. The admin recognised them in person and passes it on. It
      * works once, for an hour, and replaces an earlier code.
      */
     @Transactional
     public PasswordResetCode createPasswordResetCode(long userId) {
+        requirePasswordChangeable(userId);
         StringBuilder characters = new StringBuilder();
         for (int i = 0; i < RESET_CODE_LENGTH; i++) {
             characters.append(RESET_CODE_CHARACTERS.charAt(secureRandom.nextInt(RESET_CODE_CHARACTERS.length())));
@@ -122,7 +126,7 @@ public class AuthenticationService {
         Optional<User> user = userService.findByUsername(username);
         // As in login: the same work, and the same answer, whether or not the username or a code exists.
         String codeHash = user.flatMap(
-                        found -> userCoreRepository.findPasswordResetCodeHash(found.id(), clock.instant()))
+                        found -> userCoreRepository.findPasswordResetCodeHashForUpdate(found.id(), clock.instant()))
                 .orElse(timingEqualizationHash);
         String typed = code.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
         boolean codeMatches = typed.length() == RESET_CODE_LENGTH && passwordEncoder.matches(typed, codeHash);
@@ -132,6 +136,13 @@ public class AuthenticationService {
         User found = user.orElseThrow(InvalidPasswordResetCodeException::new);
         userCoreRepository.updatePasswordHash(found.id(), passwordEncoder.encode(newPassword));
         return authenticated(found);
+    }
+
+    private void requirePasswordChangeable(long userId) {
+        User user = userService.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        if (user.role() == Role.ADMIN) {
+            throw new AdminPasswordNotChangeableException();
+        }
     }
 
     private AuthenticationResult authenticated(User user) {

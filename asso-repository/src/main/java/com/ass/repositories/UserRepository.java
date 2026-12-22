@@ -17,9 +17,14 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     @Query("select u.passwordHash from UserEntity u where u.id = :id")
     Optional<String> findPasswordHashById(@Param("id") Long id);
 
-    @Query("select u.passwordResetCodeHash from UserEntity u"
-            + " where u.id = :id and u.passwordResetCodeExpiresAt > :now")
-    Optional<String> findPasswordResetCodeHash(@Param("id") Long id, @Param("now") Instant now);
+    // Native, because it locks the row but reads one column: a second request waits here, and PostgreSQL then checks
+    // the condition again on the row as the first request left it (without a code). An entity would come from
+    // Hibernate's cache, as it was before.
+    @Query(
+            value = "SELECT password_reset_code_hash FROM app_user"
+                    + " WHERE id = :id AND password_reset_code_expires_at > :now FOR UPDATE",
+            nativeQuery = true)
+    Optional<String> findPasswordResetCodeHashForUpdate(@Param("id") Long id, @Param("now") Instant now);
 
     @Query("select u.discordUserId from UserEntity u where u.id = :id")
     Optional<String> findDiscordUserIdById(@Param("id") Long id);

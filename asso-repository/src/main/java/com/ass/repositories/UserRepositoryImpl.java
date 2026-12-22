@@ -65,8 +65,8 @@ public class UserRepositoryImpl implements UserCoreRepository {
     }
 
     @Override
-    public Optional<String> findPasswordResetCodeHash(long id, Instant now) {
-        return userRepository.findPasswordResetCodeHash(id, now);
+    public Optional<String> findPasswordResetCodeHashForUpdate(long id, Instant now) {
+        return userRepository.findPasswordResetCodeHashForUpdate(id, now);
     }
 
     @Override

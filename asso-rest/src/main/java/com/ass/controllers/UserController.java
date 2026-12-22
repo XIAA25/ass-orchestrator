@@ -53,7 +53,7 @@ public class UserController {
     @PutMapping("/me/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
-    @Operation(summary = "Change one's own password, giving the current one")
+    @Operation(summary = "Change one's own password, giving the current one. Not for admins: 409")
     public void changePassword(@Valid @RequestBody ChangePasswordRequestDto changePasswordRequestDto) {
         authenticationService.changePassword(
                 currentUserContextHolder.getCurrentUser().id(),

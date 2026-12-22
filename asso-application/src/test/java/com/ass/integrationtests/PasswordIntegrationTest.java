@@ -10,7 +10,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -118,6 +124,117 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void anAdminsPasswordCannotBeChangedOrReset() throws Exception {
+        admin = adminAccessCookie();
+        long adminId = jdbcTemplate.queryForObject("SELECT id FROM app_user WHERE username = 'test-admin'", Long.class);
+
+        changeAs(admin, "admin-password", NEW)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail")
+                        .value("An admin's password can't be changed in the app: it is the one in the .env file"));
+        mockMvc.perform(post("/api/admin/users/" + adminId + "/password-reset-code")
+                        .cookie(admin))
+                .andExpect(status().isConflict());
+
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM app_user WHERE password_reset_code_hash IS NOT NULL", Long.class))
+                .isZero();
+        login("test-admin", "admin-password").andExpect(status().isOk());
+        login("test-admin", NEW).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aCodeOnlyWorksForThePlayerItWasCreatedFor() throws Exception {
+        registerPlayer("bob", OLD);
+        String annsCode = createCode();
+
+        expectRefused(reset("bob", annsCode, NEW));
+
+        login("bob", OLD).andExpect(status().isOk());
+        reset("ann", annsCode, NEW).andExpect(status().isOk());
+    }
+
+    @Test
+    void aFailedAttemptDoesNotUseUpTheCode() throws Exception {
+        String code = createCode();
+        String wrong = code.startsWith("A") ? "B" + code.substring(1) : "A" + code.substring(1);
+
+        expectRefused(reset("ann", wrong, NEW));
+        login(OLD).andExpect(status().isOk());
+
+        reset("ann", code, NEW).andExpect(status().isOk());
+    }
+
+    @Test
+    void aCodeSentSeveralTimesAtOnceWorksOnce() throws Exception {
+        String code = createCode();
+        int attempts = 6;
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<Integer>> statuses = new ArrayList<>();
+        try (ExecutorService executor = Executors.newFixedThreadPool(attempts)) {
+            for (int i = 0; i < attempts; i++) {
+                String newPassword = "new-password-" + i;
+                statuses.add(executor.submit(() -> {
+                    start.await();
+                    return reset("ann", code, newPassword)
+                            .andReturn()
+                            .getResponse()
+                            .getStatus();
+                }));
+            }
+            start.countDown();
+        }
+
+        int succeeded = -1;
+        for (int i = 0; i < attempts; i++) {
+            if (statuses.get(i).get() == 200) {
+                assertThat(succeeded).as("only one attempt succeeds").isEqualTo(-1);
+                succeeded = i;
+            }
+        }
+        login("new-password-" + succeeded).andExpect(status().isOk());
+    }
+
+    @Test
+    void theOldPasswordKeepsWorkingUntilTheCodeIsUsed() throws Exception {
+        createCode();
+
+        login(OLD).andExpect(status().isOk());
+    }
+
+    // 72 bytes is BCrypt's limit; an accented letter or an emoji takes more than one.
+    @Test
+    void aNewPasswordCanHaveSpacesAndAccentsUpTo72Bytes() throws Exception {
+        String longest = "é".repeat(36);
+        change(OLD, longest + "x").andExpect(status().isBadRequest());
+        change(OLD, longest).andExpect(status().isNoContent());
+        login(longest).andExpect(status().isOk());
+
+        change(longest, " pass phrase 🎮 ").andExpect(status().isNoContent());
+        login(" pass phrase 🎮 ").andExpect(status().isOk());
+        login("pass phrase 🎮").andExpect(status().isUnauthorized());
+
+        change("x".repeat(73), NEW)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Your current password is not right"));
+    }
+
+    @Test
+    void aMissingFieldIsRefused() throws Exception {
+        mockMvc.perform(put("/api/users/me/password")
+                        .cookie(ann)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"newPassword\":\"" + NEW + "\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/authentication/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"ann\",\"newPassword\":\"" + NEW + "\"}"))
+                .andExpect(status().isBadRequest());
+
+        login(OLD).andExpect(status().isOk());
+    }
+
     private Cookie admin;
 
     private String createCode() throws Exception {
@@ -139,14 +256,22 @@ class PasswordIntegrationTest extends AbstractIntegrationTest {
     }
 
     private ResultActions login(String password) throws Exception {
+        return login("ann", password);
+    }
+
+    private ResultActions login(String username, String password) throws Exception {
         return mockMvc.perform(post("/api/authentication/login")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(credentialsJson("ann", password)));
+                .content(credentialsJson(username, password)));
     }
 
     private ResultActions change(String currentPassword, String newPassword) throws Exception {
+        return changeAs(ann, currentPassword, newPassword);
+    }
+
+    private ResultActions changeAs(Cookie user, String currentPassword, String newPassword) throws Exception {
         return mockMvc.perform(put("/api/users/me/password")
-                .cookie(ann)
+                .cookie(user)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(String.format(
                         "{\"currentPassword\":\"%s\",\"newPassword\":\"%s\"}", currentPassword, newPassword)));

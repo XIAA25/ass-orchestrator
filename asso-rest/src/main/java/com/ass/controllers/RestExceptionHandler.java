@@ -1,6 +1,7 @@
 package com.ass.controllers;
 
 import com.ass.exceptions.ActivityNameAlreadyTakenException;
+import com.ass.exceptions.AdminPasswordNotChangeableException;
 import com.ass.exceptions.ImageTooLargeException;
 import com.ass.exceptions.InvalidActivityException;
 import com.ass.exceptions.InvalidActivityOrderException;
@@ -55,6 +56,7 @@ public class RestExceptionHandler {
     @ExceptionHandler({
         UsernameAlreadyTakenException.class,
         ActivityNameAlreadyTakenException.class,
+        AdminPasswordNotChangeableException.class,
         QueueActionNotAllowedException.class
     })
     public ProblemDetail handleConflict(RuntimeException exception) {

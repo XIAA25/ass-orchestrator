@@ -44,7 +44,9 @@ public class AdminUserController {
     @PostMapping("/{userId}/password-reset-code")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "A one-time code for a user who forgot their password; replaces an earlier code")
+    @Operation(
+            summary =
+                    "A one-time code for a player who forgot their password; replaces an earlier code. Not for admins: 409")
     public PasswordResetCodeDto createPasswordResetCode(@PathVariable long userId) {
         PasswordResetCode passwordResetCode = authenticationService.createPasswordResetCode(userId);
         return PasswordResetCodeDtoBuilder.builder()

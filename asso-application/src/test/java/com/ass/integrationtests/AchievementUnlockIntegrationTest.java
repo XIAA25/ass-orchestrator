@@ -184,6 +184,26 @@ class AchievementUnlockIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void switchingARuleOnUnlocksAndPaysWhoReachedItMeanwhileAndNobodyTwice() throws Exception {
+        plays(playerId, maimai, 1, true);
+        long id = createRule(rule("Regular", "ANY_ACTIVITY", null, ONE_THREE_TEN));
+        updateRule(id, ruleWithSwitch("Regular", "ANY_ACTIVITY", null, ONE_THREE_TEN, false))
+                .andExpect(status().isOk());
+        MockHttpServletResponse registration = registerPlayer("other-player", "player-password");
+        plays(registeredPlayerId(registration), maimai, 1, true);
+        plays(playerId, maimai, 2, true);
+
+        updateRule(id, ruleWithSwitch("Regular", "ANY_ACTIVITY", null, ONE_THREE_TEN, true))
+                .andExpect(status().isOk());
+
+        // The first level was paid before; only the second is new for this player.
+        myAchievements(player).andExpect(jsonPath("$.balance").value(400));
+        myAchievements(registration.getCookie("access_token"))
+                .andExpect(jsonPath("$.balance").value(100));
+        assertThat(unlocks()).isEqualTo(3);
+    }
+
+    @Test
     void anActivityThatIsOffIsNoLongerSomethingToDo() throws Exception {
         plays(playerId, maimai, 1, true);
         createRule(rule("Regular", "ANY_ACTIVITY", null, ONE_THREE_TEN));

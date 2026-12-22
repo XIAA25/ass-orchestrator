@@ -19,6 +19,7 @@ class AchievementUnlockEntityMapperTest {
             .userId(5)
             .levelId(11L)
             .activityId(7L)
+            .run(2)
             .reward(100)
             .unlockedAt(UNLOCKED_AT)
             .build();
@@ -26,6 +27,7 @@ class AchievementUnlockEntityMapperTest {
             .userId(5)
             .levelId(11L)
             .activityId(7L)
+            .run(2)
             .reward(100)
             .unlockedAt(UNLOCKED_AT)
             .build();

@@ -10,7 +10,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
-/** What a player's plays are worth: pure functions, without the database. */
+/** What a player's totals are worth: pure functions, without the database. */
 final class AchievementCalculator {
 
     private static final int SECONDS_PER_HOUR = 3600;
@@ -20,15 +20,19 @@ final class AchievementCalculator {
     /** One achievement: a level, on an activity when the rule counts per activity (else null). */
     record Achievement(Long levelId, Long activityId) {}
 
+    /**
+     * What one player did, ever or in one run.
+     *
+     * @param plays one row per activity they have cycles on
+     */
+    record Totals(List<CycleTotals> plays, int timesPrestiged) {}
+
     /** @param reward what the level pays now */
     record ReachedAchievement(Achievement achievement, int reward) {}
 
-    /**
-     * @param activityId counts only this activity, or every one together when null
-     * @param plays one player's totals, one per activity they have cycles on
-     */
-    static long value(AchievementStatistic statistic, Long activityId, List<CycleTotals> plays) {
-        List<CycleTotals> counted = plays.stream()
+    /** @param activityId counts only this activity, or every one together when null */
+    static long value(AchievementStatistic statistic, Long activityId, Totals totals) {
+        List<CycleTotals> counted = totals.plays().stream()
                 .filter(total -> activityId == null || total.activityId() == activityId)
                 .toList();
         return switch (statistic) {
@@ -37,19 +41,20 @@ final class AchievementCalculator {
             case TOTAL_HOURS ->
                 counted.stream().mapToLong(CycleTotals::playedSeconds).sum() / SECONDS_PER_HOUR;
             case DIFFERENT_ACTIVITIES -> counted.size();
+            case TIMES_PRESTIGED -> totals.timesPrestiged();
         };
     }
 
     /** What the player reached of this rule and does not have yet. */
     static List<ReachedAchievement> newlyReached(
-            AchievementRule achievementRule, List<CycleTotals> plays, Set<Achievement> alreadyUnlocked) {
+            AchievementRule achievementRule, Totals totals, Set<Achievement> alreadyUnlocked) {
         // Any activity: one total for each activity they played. Otherwise one total, of the chosen activity or all.
         List<Long> activityIds = achievementRule.scope() == AchievementScope.ANY_ACTIVITY
-                ? plays.stream().map(CycleTotals::activityId).toList()
+                ? totals.plays().stream().map(CycleTotals::activityId).toList()
                 : Collections.singletonList(achievementRule.activityId());
         List<ReachedAchievement> reached = new ArrayList<>();
         for (Long activityId : activityIds) {
-            long value = value(achievementRule.statistic(), activityId, plays);
+            long value = value(achievementRule.statistic(), activityId, totals);
             for (AchievementLevel level : achievementRule.levels()) {
                 Achievement achievement = new Achievement(level.id(), activityId);
                 if (value >= level.threshold() && !alreadyUnlocked.contains(achievement)) {

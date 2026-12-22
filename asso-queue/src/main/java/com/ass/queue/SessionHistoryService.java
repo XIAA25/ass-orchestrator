@@ -13,6 +13,7 @@ import com.ass.genericrepositories.ActivityCoreRepository;
 import com.ass.genericrepositories.ArcadeSessionCoreRepository;
 import com.ass.genericrepositories.PlayCoreRepository;
 import com.ass.services.UserService;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
@@ -63,6 +64,11 @@ public class SessionHistoryService {
     @Transactional(readOnly = true)
     public List<CycleTotals> sumCycles(Collection<Long> userIds) {
         return playCoreRepository.sumCountedPlaysOfUsers(userIds);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CycleTotals> sumCyclesAfter(long userId, Instant after) {
+        return playCoreRepository.sumCountedPlaysOfUserAfter(userId, after);
     }
 
     // Totals come from the session's counted plays, so a new session starts at zero by construction.

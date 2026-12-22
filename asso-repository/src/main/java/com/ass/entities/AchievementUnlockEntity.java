@@ -10,7 +10,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-// Never updated. At most one row per user, level and activity, kept so by the application under the meta-game lock.
+// Never updated. At most one row per user, level, activity and run, kept so by the application under the meta-game
+// lock.
 @Entity
 @Table(name = "achievement_unlock")
 @Getter
@@ -28,6 +29,9 @@ public class AchievementUnlockEntity extends BaseEntity {
 
     @Column(name = "activity_id")
     private Long activityId;
+
+    @Column(name = "run")
+    private Integer run;
 
     @Column(name = "reward", nullable = false)
     private int reward;

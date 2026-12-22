@@ -276,7 +276,7 @@ class AchievementUnlockIntegrationTest extends AbstractIntegrationTest {
 
         createRule(rule("Veteran", "ONE_ACTIVITY", maimai, "[{\"threshold\":2,\"reward\":100}]")
                 .replace("CYCLES", "TOTAL_HOURS"));
-        createRule("{\"name\":\"Explorer\",\"statistic\":\"DIFFERENT_ACTIVITIES\","
+        createRule("{\"name\":\"Explorer\",\"statistic\":\"DIFFERENT_ACTIVITIES\",\"resetsAfterPrestige\":false,"
                 + "\"levels\":[{\"threshold\":2,\"reward\":50}]}");
 
         myAchievements(player)
@@ -297,7 +297,8 @@ class AchievementUnlockIntegrationTest extends AbstractIntegrationTest {
 
     private static String rule(String name, String scope, Long activityId, String levels) {
         return String.format(
-                "{\"name\":\"%s\",\"statistic\":\"CYCLES\",\"scope\":\"%s\",\"activityId\":%s,\"levels\":%s}",
+                "{\"name\":\"%s\",\"statistic\":\"CYCLES\",\"scope\":\"%s\",\"activityId\":%s,"
+                        + "\"resetsAfterPrestige\":false,\"levels\":%s}",
                 name, scope, activityId, levels);
     }
 

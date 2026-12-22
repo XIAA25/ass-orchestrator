@@ -3,6 +3,8 @@ package com.ass.facades;
 import com.ass.domain.achievement.AchievementPreview;
 import com.ass.domain.achievement.AchievementRule;
 import com.ass.domain.achievement.AchievementRuleOverview;
+import com.ass.domain.achievement.AchievementSettings;
+import com.ass.domain.achievement.AchievementSettingsOverview;
 import com.ass.domain.achievement.PlayerAchievements;
 import java.util.Collection;
 import java.util.List;
@@ -33,4 +35,16 @@ public interface AchievementFacade {
 
     /** Throws {@link com.ass.exceptions.MetaGameOffException} for a player without the meta-game. */
     PlayerAchievements getAchievements(long userId);
+
+    /**
+     * Pays the prestige reward and starts the player's next run, which resets their repeatable achievements. Unlocks and
+     * pays first what they reached in the run that ends. Throws
+     * {@link com.ass.exceptions.PrestigeNotAvailableException} before the threshold of the settings.
+     */
+    PlayerAchievements prestige(long userId);
+
+    AchievementSettingsOverview getSettings();
+
+    /** Applies at once, also to runs that already started. */
+    AchievementSettingsOverview updateSettings(AchievementSettings achievementSettings);
 }

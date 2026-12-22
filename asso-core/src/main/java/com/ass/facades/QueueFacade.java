@@ -9,6 +9,7 @@ import com.ass.domain.queue.CycleTotals;
 import com.ass.domain.queue.QueueSettings;
 import com.ass.domain.queue.QueueStatus;
 import com.ass.domain.queue.SessionSummary;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 
@@ -138,4 +139,7 @@ public interface QueueFacade {
 
     /** These players' cycles and play time per activity, over all sessions; only the activities they have cycles on. */
     List<CycleTotals> sumCycles(Collection<Long> userIds);
+
+    /** Like {@link #sumCycles}, for one player and only the cycles that ended after this moment. */
+    List<CycleTotals> sumCyclesAfter(long userId, Instant after);
 }

@@ -6,17 +6,18 @@ import com.ass.domain.achievement.AchievementProgress;
 import com.ass.domain.achievement.AchievementProgressBuilder;
 import com.ass.domain.achievement.AchievementRule;
 import com.ass.domain.achievement.AchievementScope;
-import com.ass.domain.achievement.AchievementUnlock;
+import com.ass.domain.achievement.AchievementSettings;
 import com.ass.domain.achievement.PlayerAchievements;
 import com.ass.domain.achievement.PlayerAchievementsBuilder;
+import com.ass.domain.achievement.PrestigeProgress;
+import com.ass.domain.achievement.PrestigeProgressBuilder;
 import com.ass.domain.queue.Activity;
-import com.ass.domain.queue.CycleTotals;
 import com.ass.domain.user.User;
 import com.ass.exceptions.MetaGameOffException;
 import com.ass.exceptions.UserNotFoundException;
 import com.ass.facades.QueueFacade;
 import com.ass.genericrepositories.AchievementRuleCoreRepository;
-import com.ass.genericrepositories.AchievementUnlockCoreRepository;
+import com.ass.genericrepositories.AchievementSettingsCoreRepository;
 import com.ass.services.CurrencyService;
 import com.ass.services.UserService;
 import java.util.ArrayList;
@@ -35,7 +36,10 @@ public class AchievementProgressService {
     private AchievementRuleCoreRepository achievementRuleCoreRepository;
 
     @Autowired
-    private AchievementUnlockCoreRepository achievementUnlockCoreRepository;
+    private AchievementSettingsCoreRepository achievementSettingsCoreRepository;
+
+    @Autowired
+    private PlayerStandingService playerStandingService;
 
     @Autowired
     private QueueFacade queueFacade;
@@ -52,14 +56,13 @@ public class AchievementProgressService {
         if (!user.metaGameOptIn()) {
             throw new MetaGameOffException();
         }
-        List<Long> userIds = List.of(userId);
-        List<CycleTotals> plays = queueFacade.sumCycles(userIds);
-        List<AchievementUnlock> unlocks = achievementUnlockCoreRepository.findByUserIds(userIds);
+        PlayerStanding standing =
+                playerStandingService.findStandings(List.of(userId)).get(userId);
         List<Activity> activities = queueFacade.listAllActivities();
         List<AchievementProgress> achievements = new ArrayList<>();
         for (AchievementRule achievementRule : achievementRuleCoreRepository.findAll()) {
             for (Activity activity : activitiesOf(achievementRule, activities)) {
-                AchievementProgress progress = progress(achievementRule, activity, plays, unlocks);
+                AchievementProgress progress = progress(achievementRule, activity, standing);
                 if (!progress.levels().isEmpty()) {
                     achievements.add(progress);
                 }
@@ -67,12 +70,23 @@ public class AchievementProgressService {
         }
         return PlayerAchievementsBuilder.builder()
                 .balance(currencyService.getBalance(userId))
+                .prestige(prestigeProgress(standing))
                 .achievements(achievements)
                 .build();
     }
 
+    private PrestigeProgress prestigeProgress(PlayerStanding standing) {
+        AchievementSettings achievementSettings = achievementSettingsCoreRepository.find();
+        return PrestigeProgressBuilder.builder()
+                .timesPrestiged(standing.timesPrestiged())
+                .unlocksThisRun(standing.unlocksThisRun())
+                .threshold(achievementSettings.prestigeThreshold())
+                .reward(achievementSettings.prestigeReward())
+                .build();
+    }
+
     /** One line per activity the rule counts on separately; a single null when it is not about one activity. */
-    private static List<Activity> activitiesOf(AchievementRule achievementRule, List<Activity> activities) {
+    static List<Activity> activitiesOf(AchievementRule achievementRule, List<Activity> activities) {
         if (achievementRule.scope() == AchievementScope.ANY_ACTIVITY) {
             return activities;
         }
@@ -82,16 +96,18 @@ public class AchievementProgressService {
                 .orElse(null));
     }
 
+    /** Whether there is still something to unlock: neither the rule nor its activity is off. */
+    static boolean isOpen(AchievementRule achievementRule, Activity activity) {
+        return achievementRule.enabled() && (activity == null || activity.enabled());
+    }
+
     // While the rule or its activity is off, nothing more can be unlocked: only what the player has is left to show.
     private static AchievementProgress progress(
-            AchievementRule achievementRule,
-            Activity activity,
-            List<CycleTotals> plays,
-            List<AchievementUnlock> unlocks) {
+            AchievementRule achievementRule, Activity activity, PlayerStanding standing) {
         Long activityId = activity == null ? null : activity.id();
-        boolean open = achievementRule.enabled() && (activity == null || activity.enabled());
+        boolean open = isOpen(achievementRule, activity);
         List<AchievementLevelProgress> levels = achievementRule.levels().stream()
-                .map(level -> unlocks.stream()
+                .map(level -> standing.unlocks().stream()
                         .filter(unlock ->
                                 unlock.levelId().equals(level.id()) && Objects.equals(unlock.activityId(), activityId))
                         .findFirst()
@@ -113,7 +129,9 @@ public class AchievementProgressService {
                 .scope(achievementRule.scope())
                 .activityId(activityId)
                 .activityName(activity == null ? null : activity.name())
-                .value(AchievementCalculator.value(achievementRule.statistic(), activityId, plays))
+                .resetsAfterPrestige(achievementRule.resetsAfterPrestige())
+                .value(AchievementCalculator.value(
+                        achievementRule.statistic(), activityId, standing.totalsFor(achievementRule)))
                 .levels(levels)
                 .build();
     }

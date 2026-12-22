@@ -13,6 +13,7 @@ public record AchievementRuleDto(
         AchievementStatistic statistic,
         AchievementScope scope,
         Long activityId,
+        boolean resetsAfterPrestige,
         List<AchievementLevelDto> levels,
         boolean enabled,
         List<Integer> unlockedThresholds) {}

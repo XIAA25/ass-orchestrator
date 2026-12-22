@@ -8,6 +8,7 @@ import java.util.List;
 /**
  * @param scope null for a statistic that is not about activities
  * @param activityId null, like the name, when it is not about one activity
+ * @param resetsAfterPrestige then the value and the levels are those of the current run
  */
 @RecordBuilder
 public record AchievementProgressDto(
@@ -17,5 +18,6 @@ public record AchievementProgressDto(
         AchievementScope scope,
         Long activityId,
         String activityName,
+        boolean resetsAfterPrestige,
         long value,
         List<AchievementLevelProgressDto> levels) {}

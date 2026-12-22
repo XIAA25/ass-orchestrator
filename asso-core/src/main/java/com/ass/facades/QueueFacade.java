@@ -36,8 +36,17 @@ public interface QueueFacade {
     /**
      * Everything the main screen shows, in one read: every activity that is on with its queue, the pause, the
      * running session and the server's time. Its cost does not grow with the number of activities.
+     *
+     * @param userId who looks at it: the activities come in this player's own order
      */
-    Board getBoard();
+    Board getBoard(long userId);
+
+    /**
+     * Replaces the order in which the player sees the activities on the board; an empty list goes back to sorted by
+     * name. Activities without a place come last, sorted by name. Display only: it never decides who is offered a
+     * seat.
+     */
+    void updateActivityOrder(long userId, List<Long> activityIds);
 
     QueueSettings getQueueSettings();
 

@@ -12,9 +12,11 @@ import com.ass.domain.queue.SessionSummary;
 import com.ass.exceptions.ActivityNameAlreadyTakenException;
 import com.ass.exceptions.ActivityNotFoundException;
 import com.ass.exceptions.InvalidActivityException;
+import com.ass.exceptions.InvalidActivityOrderException;
 import com.ass.exceptions.InvalidQueueSettingsException;
 import com.ass.facades.QueueFacade;
 import com.ass.genericrepositories.ActivityCoreRepository;
+import java.util.HashSet;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -92,8 +94,16 @@ public class QueueFacadeImpl implements QueueFacade {
     }
 
     @Override
-    public Board getBoard() {
-        return queueService.getBoard();
+    public Board getBoard(long userId) {
+        return queueService.getBoard(userId);
+    }
+
+    @Override
+    public void updateActivityOrder(long userId, List<Long> activityIds) {
+        if (new HashSet<>(activityIds).size() < activityIds.size()) {
+            throw new InvalidActivityOrderException("An activity can only have one place in the order");
+        }
+        queueService.updateActivityOrder(userId, activityIds);
     }
 
     @Override

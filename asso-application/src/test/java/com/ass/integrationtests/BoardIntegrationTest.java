@@ -119,8 +119,9 @@ class BoardIntegrationTest extends AbstractIntegrationTest {
         long large = statementsForOneBoardRequest(viewer.cookie());
 
         assertThat(large).isEqualTo(small);
-        // Measured 2026-12-21: 8 statements (the login check, then session, entries, names, cycles, credits,
-        // activities and pause). The bound only guards against a quiet regression; equality is the real check.
+        // 10 statements: the login check, then session, entries, names, cycles, credits, activities, the
+        // player's order, pause and settings. The bound only guards against a quiet regression; equality is the real
+        // check.
         assertThat(small).isLessThanOrEqualTo(10);
     }
 

@@ -10,7 +10,7 @@ import java.util.List;
  * @param now the server's time, so clients can show timers that are correct despite their own clock
  * @param pausedSince when the queues were paused, or null while they run
  * @param session the running session, or null when none runs (the queues are then closed)
- * @param activities the activities that are on, sorted by name
+ * @param activities the activities that are on, in the viewer's own order (sorted by name by default)
  * @param queueSettings the queue's settings, so the dashboard shows the real accept times and explains the fair
  *     queue with the maximum catch-up in use
  */

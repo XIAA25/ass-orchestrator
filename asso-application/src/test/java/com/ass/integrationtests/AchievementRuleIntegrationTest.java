@@ -224,7 +224,8 @@ class AchievementRuleIntegrationTest extends AbstractIntegrationTest {
                 .cookie(cookie)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(String.format(
-                        "{\"name\":\"%s\",\"statistic\":\"%s\",\"scope\":%s,\"activityId\":%s,\"levels\":%s}",
+                        "{\"name\":\"%s\",\"statistic\":\"%s\",\"scope\":%s,\"activityId\":%s,"
+                                + "\"resetsAfterPrestige\":false,\"levels\":%s}",
                         name, statistic, scope, activityId, levels)));
     }
 
@@ -234,7 +235,8 @@ class AchievementRuleIntegrationTest extends AbstractIntegrationTest {
                 .cookie(cookie)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(String.format(
-                        "{\"name\":\"%s\",\"statistic\":\"CYCLES\",\"scope\":\"ANY_ACTIVITY\",\"levels\":%s,\"enabled\":%b}",
+                        "{\"name\":\"%s\",\"statistic\":\"CYCLES\",\"scope\":\"ANY_ACTIVITY\","
+                                + "\"resetsAfterPrestige\":false,\"levels\":%s,\"enabled\":%b}",
                         name, levels, enabled)));
     }
 

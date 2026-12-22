@@ -92,6 +92,9 @@ public abstract class AbstractIntegrationTest {
         jdbcTemplate.update("UPDATE dinner_settings SET voting_minutes = 30, ordering_minutes = 30");
         jdbcTemplate.update("DELETE FROM currency_transaction");
         jdbcTemplate.update("DELETE FROM achievement_unlock");
+        jdbcTemplate.update("DELETE FROM achievement_prestige");
+        // The achievement settings keep their single row: they are reset to the defaults of migration V17.
+        jdbcTemplate.update("UPDATE achievement_settings SET prestige_threshold = 8, prestige_reward = 500");
         jdbcTemplate.update("DELETE FROM achievement_level");
         jdbcTemplate.update("DELETE FROM achievement_rule");
         jdbcTemplate.update("DELETE FROM app_user");

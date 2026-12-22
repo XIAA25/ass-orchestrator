@@ -7,9 +7,11 @@ import com.ass.domain.achievement.AchievementProgressBuilder;
 import com.ass.domain.achievement.AchievementScope;
 import com.ass.domain.achievement.AchievementStatistic;
 import com.ass.domain.achievement.PlayerAchievementsBuilder;
+import com.ass.domain.achievement.PrestigeProgressBuilder;
 import com.ass.dto.AchievementLevelProgressDtoBuilder;
 import com.ass.dto.AchievementProgressDtoBuilder;
 import com.ass.dto.PlayerAchievementsDtoBuilder;
+import com.ass.dto.PrestigeProgressDtoBuilder;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -29,6 +31,12 @@ class PlayerAchievementsDtoMapperTest {
     void toDtoCopiesEveryField() {
         assertThat(playerAchievementsDtoMapper.toDto(PlayerAchievementsBuilder.builder()
                         .balance(250)
+                        .prestige(PrestigeProgressBuilder.builder()
+                                .timesPrestiged(2)
+                                .unlocksThisRun(5)
+                                .threshold(8)
+                                .reward(500)
+                                .build())
                         .achievements(List.of(AchievementProgressBuilder.builder()
                                 .ruleId(4)
                                 .name("Regular")
@@ -36,6 +44,7 @@ class PlayerAchievementsDtoMapperTest {
                                 .scope(AchievementScope.ANY_ACTIVITY)
                                 .activityId(7L)
                                 .activityName("maimai")
+                                .resetsAfterPrestige(true)
                                 .value(2)
                                 .levels(List.of(AchievementLevelProgressBuilder.builder()
                                         .threshold(1)
@@ -47,6 +56,12 @@ class PlayerAchievementsDtoMapperTest {
                 .usingRecursiveComparison()
                 .isEqualTo(PlayerAchievementsDtoBuilder.builder()
                         .balance(250)
+                        .prestige(PrestigeProgressDtoBuilder.builder()
+                                .timesPrestiged(2)
+                                .unlocksThisRun(5)
+                                .threshold(8)
+                                .reward(500)
+                                .build())
                         .achievements(List.of(AchievementProgressDtoBuilder.builder()
                                 .ruleId(4)
                                 .name("Regular")
@@ -54,6 +69,7 @@ class PlayerAchievementsDtoMapperTest {
                                 .scope(AchievementScope.ANY_ACTIVITY)
                                 .activityId(7L)
                                 .activityName("maimai")
+                                .resetsAfterPrestige(true)
                                 .value(2)
                                 .levels(List.of(AchievementLevelProgressDtoBuilder.builder()
                                         .threshold(1)

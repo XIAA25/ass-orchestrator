@@ -2,6 +2,7 @@ package com.ass.genericrepositories;
 
 import com.ass.domain.queue.CycleTotals;
 import com.ass.domain.queue.Play;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -18,4 +19,7 @@ public interface PlayCoreRepository {
 
     /** All these players' counted plays ever, summed per player and activity. */
     List<CycleTotals> sumCountedPlaysOfUsers(Collection<Long> userIds);
+
+    /** The player's counted plays that ended after this moment, summed per activity. */
+    List<CycleTotals> sumCountedPlaysOfUserAfter(long userId, Instant after);
 }

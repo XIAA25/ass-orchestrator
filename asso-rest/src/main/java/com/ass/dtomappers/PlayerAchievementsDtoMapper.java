@@ -3,12 +3,15 @@ package com.ass.dtomappers;
 import com.ass.domain.achievement.AchievementLevelProgress;
 import com.ass.domain.achievement.AchievementProgress;
 import com.ass.domain.achievement.PlayerAchievements;
+import com.ass.domain.achievement.PrestigeProgress;
 import com.ass.dto.AchievementLevelProgressDto;
 import com.ass.dto.AchievementLevelProgressDtoBuilder;
 import com.ass.dto.AchievementProgressDto;
 import com.ass.dto.AchievementProgressDtoBuilder;
 import com.ass.dto.PlayerAchievementsDto;
 import com.ass.dto.PlayerAchievementsDtoBuilder;
+import com.ass.dto.PrestigeProgressDto;
+import com.ass.dto.PrestigeProgressDtoBuilder;
 import org.springframework.stereotype.Component;
 
 // Response-only DTO: maps outbound only.
@@ -18,9 +21,19 @@ public class PlayerAchievementsDtoMapper {
     public PlayerAchievementsDto toDto(PlayerAchievements playerAchievements) {
         return PlayerAchievementsDtoBuilder.builder()
                 .balance(playerAchievements.balance())
+                .prestige(toPrestigeDto(playerAchievements.prestige()))
                 .achievements(playerAchievements.achievements().stream()
                         .map(PlayerAchievementsDtoMapper::toProgressDto)
                         .toList())
+                .build();
+    }
+
+    private static PrestigeProgressDto toPrestigeDto(PrestigeProgress prestigeProgress) {
+        return PrestigeProgressDtoBuilder.builder()
+                .timesPrestiged(prestigeProgress.timesPrestiged())
+                .unlocksThisRun(prestigeProgress.unlocksThisRun())
+                .threshold(prestigeProgress.threshold())
+                .reward(prestigeProgress.reward())
                 .build();
     }
 
@@ -32,6 +45,7 @@ public class PlayerAchievementsDtoMapper {
                 .scope(achievementProgress.scope())
                 .activityId(achievementProgress.activityId())
                 .activityName(achievementProgress.activityName())
+                .resetsAfterPrestige(achievementProgress.resetsAfterPrestige())
                 .value(achievementProgress.value())
                 .levels(achievementProgress.levels().stream()
                         .map(PlayerAchievementsDtoMapper::toLevelDto)

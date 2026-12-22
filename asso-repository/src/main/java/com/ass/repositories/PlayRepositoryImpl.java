@@ -5,6 +5,7 @@ import com.ass.domain.queue.CycleTotalsBuilder;
 import com.ass.domain.queue.Play;
 import com.ass.entitymappers.PlayEntityMapper;
 import com.ass.genericrepositories.PlayCoreRepository;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -43,6 +44,11 @@ public class PlayRepositoryImpl implements PlayCoreRepository {
     @Override
     public List<CycleTotals> sumCountedPlaysOfUsers(Collection<Long> userIds) {
         return toCycleTotals(playRepository.sumCountedPlaysOfUsers(userIds));
+    }
+
+    @Override
+    public List<CycleTotals> sumCountedPlaysOfUserAfter(long userId, Instant after) {
+        return toCycleTotals(playRepository.sumCountedPlaysOfUserAfter(userId, after));
     }
 
     private static List<CycleTotals> toCycleTotals(List<Object[]> rows) {

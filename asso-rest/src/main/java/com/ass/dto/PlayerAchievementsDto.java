@@ -4,4 +4,5 @@ import io.soabase.recordbuilder.core.RecordBuilder;
 import java.util.List;
 
 @RecordBuilder
-public record PlayerAchievementsDto(long balance, List<AchievementProgressDto> achievements) {}
+public record PlayerAchievementsDto(
+        long balance, PrestigeProgressDto prestige, List<AchievementProgressDto> achievements) {}

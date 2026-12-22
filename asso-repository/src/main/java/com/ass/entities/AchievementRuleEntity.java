@@ -36,6 +36,9 @@ public class AchievementRuleEntity extends BaseEntity {
     @Column(name = "activity_id")
     private Long activityId;
 
+    @Column(name = "resets_after_prestige", nullable = false)
+    private boolean resetsAfterPrestige;
+
     @Column(name = "enabled", nullable = false)
     private boolean enabled;
 }

@@ -20,6 +20,7 @@ public class AchievementRuleEntityMapper {
                 .statistic(achievementRuleEntity.getStatistic())
                 .scope(achievementRuleEntity.getScope())
                 .activityId(achievementRuleEntity.getActivityId())
+                .resetsAfterPrestige(achievementRuleEntity.isResetsAfterPrestige())
                 .levels(achievementLevelEntities.stream()
                         .map(AchievementRuleEntityMapper::toLevel)
                         .toList())
@@ -33,6 +34,7 @@ public class AchievementRuleEntityMapper {
         achievementRuleEntity.setStatistic(achievementRule.statistic());
         achievementRuleEntity.setScope(achievementRule.scope());
         achievementRuleEntity.setActivityId(achievementRule.activityId());
+        achievementRuleEntity.setResetsAfterPrestige(achievementRule.resetsAfterPrestige());
         achievementRuleEntity.setEnabled(achievementRule.enabled());
     }
 

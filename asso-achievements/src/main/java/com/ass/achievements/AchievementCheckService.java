@@ -9,9 +9,7 @@ import com.ass.domain.achievement.AchievementUnlock;
 import com.ass.domain.achievement.AchievementUnlockBuilder;
 import com.ass.domain.currency.CurrencyTransactionBuilder;
 import com.ass.domain.currency.CurrencyTransactionReason;
-import com.ass.domain.queue.CycleTotals;
 import com.ass.domain.user.User;
-import com.ass.facades.QueueFacade;
 import com.ass.genericrepositories.AchievementRuleCoreRepository;
 import com.ass.genericrepositories.AchievementUnlockCoreRepository;
 import com.ass.genericrepositories.MetaGameCoreRepository;
@@ -22,7 +20,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,7 +43,7 @@ public class AchievementCheckService {
     private AchievementUnlockCoreRepository achievementUnlockCoreRepository;
 
     @Autowired
-    private QueueFacade queueFacade;
+    private PlayerStandingService playerStandingService;
 
     @Autowired
     private UserService userService;
@@ -109,25 +106,20 @@ public class AchievementCheckService {
         if (enabledRules.isEmpty() || userIds.isEmpty()) {
             return List.of();
         }
-        Map<Long, List<CycleTotals>> playsByUser =
-                queueFacade.sumCycles(userIds).stream().collect(Collectors.groupingBy(CycleTotals::userId));
-        Map<Long, Set<Achievement>> unlockedByUser = achievementUnlockCoreRepository.findByUserIds(userIds).stream()
-                .collect(Collectors.groupingBy(
-                        AchievementUnlock::userId,
-                        Collectors.mapping(
-                                unlock -> new Achievement(unlock.levelId(), unlock.activityId()), Collectors.toSet())));
         Instant now = clock.instant();
         List<AchievementUnlock> missing = new ArrayList<>();
-        // Whoever has no cycles reached nothing: every level is at least 1.
-        playsByUser.forEach((userId, plays) -> {
-            Set<Achievement> unlocked = unlockedByUser.getOrDefault(userId, Set.of());
+        playerStandingService.findStandings(userIds).forEach((userId, standing) -> {
+            Set<Achievement> unlocked = standing.unlocks().stream()
+                    .map(unlock -> new Achievement(unlock.levelId(), unlock.activityId()))
+                    .collect(Collectors.toSet());
             for (AchievementRule achievementRule : enabledRules) {
-                for (ReachedAchievement reached :
-                        AchievementCalculator.newlyReached(achievementRule, plays, unlocked)) {
+                for (ReachedAchievement reached : AchievementCalculator.newlyReached(
+                        achievementRule, standing.totalsFor(achievementRule), unlocked)) {
                     missing.add(AchievementUnlockBuilder.builder()
                             .userId(userId)
                             .levelId(reached.achievement().levelId())
                             .activityId(reached.achievement().activityId())
+                            .run(standing.runFor(achievementRule))
                             .reward(reached.reward())
                             .unlockedAt(now)
                             .build());

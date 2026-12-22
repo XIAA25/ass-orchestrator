@@ -84,6 +84,10 @@ public class AchievementRuleService {
     /** The rule as it can be saved; its levels have the ids they are stored under, if they are. */
     private AchievementRule validRule(AchievementRule achievementRule) {
         requireValidScope(achievementRule);
+        if (achievementRule.resetsAfterPrestige()
+                && !achievementRule.statistic().isResettable()) {
+            throw new InvalidAchievementRuleException("This statistic can't reset after a prestige");
+        }
         AchievementRule valid = AchievementRuleBuilder.builder(achievementRule)
                 .name(validName(achievementRule.name()))
                 .levels(validLevels(achievementRule.levels()))
@@ -115,7 +119,8 @@ public class AchievementRuleService {
         }
         if (stored.statistic() != changed.statistic()
                 || stored.scope() != changed.scope()
-                || !Objects.equals(stored.activityId(), changed.activityId())) {
+                || !Objects.equals(stored.activityId(), changed.activityId())
+                || stored.resetsAfterPrestige() != changed.resetsAfterPrestige()) {
             throw new AchievementAlreadyUnlockedException(
                     "Somebody already has this achievement, so what it counts can't change."
                             + " Switch it off and add a new one instead");

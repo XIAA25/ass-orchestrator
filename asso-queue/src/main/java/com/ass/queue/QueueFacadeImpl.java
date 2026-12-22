@@ -17,6 +17,7 @@ import com.ass.exceptions.InvalidActivityOrderException;
 import com.ass.exceptions.InvalidQueueSettingsException;
 import com.ass.facades.QueueFacade;
 import com.ass.genericrepositories.ActivityCoreRepository;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -278,5 +279,10 @@ public class QueueFacadeImpl implements QueueFacade {
     @Override
     public List<CycleTotals> sumCycles(Collection<Long> userIds) {
         return sessionHistoryService.sumCycles(userIds);
+    }
+
+    @Override
+    public List<CycleTotals> sumCyclesAfter(long userId, Instant after) {
+        return sessionHistoryService.sumCyclesAfter(userId, after);
     }
 }

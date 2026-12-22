@@ -3,6 +3,8 @@ package com.ass.achievements;
 import com.ass.domain.achievement.AchievementPreview;
 import com.ass.domain.achievement.AchievementRule;
 import com.ass.domain.achievement.AchievementRuleOverview;
+import com.ass.domain.achievement.AchievementSettings;
+import com.ass.domain.achievement.AchievementSettingsOverview;
 import com.ass.domain.achievement.PlayerAchievements;
 import com.ass.facades.AchievementFacade;
 import java.util.Collection;
@@ -21,6 +23,9 @@ public class AchievementFacadeImpl implements AchievementFacade {
 
     @Autowired
     private AchievementProgressService achievementProgressService;
+
+    @Autowired
+    private PrestigeService prestigeService;
 
     @Override
     public List<AchievementRuleOverview> listRules() {
@@ -50,5 +55,20 @@ public class AchievementFacadeImpl implements AchievementFacade {
     @Override
     public PlayerAchievements getAchievements(long userId) {
         return achievementProgressService.getAchievements(userId);
+    }
+
+    @Override
+    public PlayerAchievements prestige(long userId) {
+        return prestigeService.prestige(userId);
+    }
+
+    @Override
+    public AchievementSettingsOverview getSettings() {
+        return prestigeService.getSettings();
+    }
+
+    @Override
+    public AchievementSettingsOverview updateSettings(AchievementSettings achievementSettings) {
+        return prestigeService.updateSettings(achievementSettings);
     }
 }

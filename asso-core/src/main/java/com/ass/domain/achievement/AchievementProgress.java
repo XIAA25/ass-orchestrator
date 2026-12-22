@@ -8,6 +8,7 @@ import java.util.List;
  *
  * @param scope null for a statistic that is not about activities
  * @param activityId null when it is not about one activity
+ * @param resetsAfterPrestige then the value and the levels are those of the current run
  * @param value the statistic now
  * @param levels lowest first; only those the player has when nothing more can be unlocked
  */
@@ -19,5 +20,6 @@ public record AchievementProgress(
         AchievementScope scope,
         Long activityId,
         String activityName,
+        boolean resetsAfterPrestige,
         long value,
         List<AchievementLevelProgress> levels) {}

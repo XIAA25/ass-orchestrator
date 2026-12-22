@@ -29,6 +29,7 @@ class AchievementRuleEntityMapperTest {
                 .statistic(AchievementStatistic.TOTAL_HOURS)
                 .scope(AchievementScope.ONE_ACTIVITY)
                 .activityId(7L)
+                .resetsAfterPrestige(true)
                 .levels(List.of(AchievementLevelBuilder.builder()
                         .id(9L)
                         .threshold(1000)

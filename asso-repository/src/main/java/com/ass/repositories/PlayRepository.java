@@ -1,6 +1,7 @@
 package com.ass.repositories;
 
 import com.ass.entities.PlayEntity;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -23,4 +24,9 @@ public interface PlayRepository extends JpaRepository<PlayEntity, Long> {
     @Query("select p.userId, p.activityId, count(p), sum(p.playedSeconds) from PlayEntity p"
             + " where p.userId in :userIds and p.counted = true group by p.userId, p.activityId")
     List<Object[]> sumCountedPlaysOfUsers(@Param("userIds") Collection<Long> userIds);
+
+    // The same columns, for one player and only what ended after a moment.
+    @Query("select p.userId, p.activityId, count(p), sum(p.playedSeconds) from PlayEntity p"
+            + " where p.userId = :userId and p.endedAt > :after and p.counted = true group by p.userId, p.activityId")
+    List<Object[]> sumCountedPlaysOfUserAfter(@Param("userId") long userId, @Param("after") Instant after);
 }

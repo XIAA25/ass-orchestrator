@@ -7,6 +7,7 @@ import com.ass.exceptions.AdminPasswordNotChangeableException;
 import com.ass.exceptions.DinnerActionNotAllowedException;
 import com.ass.exceptions.ImageTooLargeException;
 import com.ass.exceptions.InvalidAchievementRuleException;
+import com.ass.exceptions.InvalidAchievementSettingsException;
 import com.ass.exceptions.InvalidActivityException;
 import com.ass.exceptions.InvalidActivityOrderException;
 import com.ass.exceptions.InvalidBrandingException;
@@ -21,6 +22,7 @@ import com.ass.exceptions.InvalidTokenException;
 import com.ass.exceptions.InvalidUsernameException;
 import com.ass.exceptions.MetaGameOffException;
 import com.ass.exceptions.NotFoundException;
+import com.ass.exceptions.PrestigeNotAvailableException;
 import com.ass.exceptions.QueueActionNotAllowedException;
 import com.ass.exceptions.RestaurantNameAlreadyTakenException;
 import com.ass.exceptions.UserBannedException;
@@ -45,6 +47,7 @@ public class RestExceptionHandler {
         InvalidPasswordException.class,
         InvalidPasswordResetCodeException.class,
         InvalidAchievementRuleException.class,
+        InvalidAchievementSettingsException.class,
         InvalidActivityException.class,
         InvalidActivityOrderException.class,
         InvalidBrandingException.class,
@@ -71,6 +74,7 @@ public class RestExceptionHandler {
         AdminPasswordNotChangeableException.class,
         DinnerActionNotAllowedException.class,
         MetaGameOffException.class,
+        PrestigeNotAvailableException.class,
         QueueActionNotAllowedException.class,
         RestaurantNameAlreadyTakenException.class,
         UserBannedException.class

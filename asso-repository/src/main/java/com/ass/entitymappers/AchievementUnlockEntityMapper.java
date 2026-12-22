@@ -13,6 +13,7 @@ public class AchievementUnlockEntityMapper {
                 .userId(achievementUnlock.userId())
                 .levelId(achievementUnlock.levelId())
                 .activityId(achievementUnlock.activityId())
+                .run(achievementUnlock.run())
                 .reward(achievementUnlock.reward())
                 .unlockedAt(achievementUnlock.unlockedAt())
                 .build();
@@ -23,6 +24,7 @@ public class AchievementUnlockEntityMapper {
                 .userId(achievementUnlockEntity.getUserId())
                 .levelId(achievementUnlockEntity.getLevelId())
                 .activityId(achievementUnlockEntity.getActivityId())
+                .run(achievementUnlockEntity.getRun())
                 .reward(achievementUnlockEntity.getReward())
                 .unlockedAt(achievementUnlockEntity.getUnlockedAt())
                 .build();

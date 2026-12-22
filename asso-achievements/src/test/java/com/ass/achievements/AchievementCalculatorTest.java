@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ass.achievements.AchievementCalculator.Achievement;
 import com.ass.achievements.AchievementCalculator.ReachedAchievement;
+import com.ass.achievements.AchievementCalculator.Totals;
 import com.ass.domain.achievement.AchievementLevelBuilder;
 import com.ass.domain.achievement.AchievementRule;
 import com.ass.domain.achievement.AchievementRuleBuilder;
@@ -23,39 +24,46 @@ class AchievementCalculatorTest {
     private static final long THIRD_LEVEL = 13;
 
     // 3 cycles and 1.5 hours of maimai, 1 cycle and half an hour of CHUNITHM.
-    private static final List<CycleTotals> PLAYS = List.of(plays(MAIMAI, 3, 5400), plays(CHUNITHM, 1, 1800));
+    private static final Totals TOTALS = new Totals(List.of(plays(MAIMAI, 3, 5400), plays(CHUNITHM, 1, 1800)), 2);
 
     @Test
     void cyclesAreCountedOnOneActivityOrTogether() {
-        assertThat(AchievementCalculator.value(AchievementStatistic.CYCLES, MAIMAI, PLAYS))
+        assertThat(AchievementCalculator.value(AchievementStatistic.CYCLES, MAIMAI, TOTALS))
                 .isEqualTo(3);
-        assertThat(AchievementCalculator.value(AchievementStatistic.CYCLES, null, PLAYS))
+        assertThat(AchievementCalculator.value(AchievementStatistic.CYCLES, null, TOTALS))
                 .isEqualTo(4);
-        assertThat(AchievementCalculator.value(AchievementStatistic.CYCLES, 99L, PLAYS))
+        assertThat(AchievementCalculator.value(AchievementStatistic.CYCLES, 99L, TOTALS))
                 .isZero();
     }
 
     @Test
     void hoursAreWholeAndAddedUpBeforeRoundingDown() {
-        assertThat(AchievementCalculator.value(AchievementStatistic.TOTAL_HOURS, MAIMAI, PLAYS))
+        assertThat(AchievementCalculator.value(AchievementStatistic.TOTAL_HOURS, MAIMAI, TOTALS))
                 .isEqualTo(1);
-        assertThat(AchievementCalculator.value(AchievementStatistic.TOTAL_HOURS, CHUNITHM, PLAYS))
+        assertThat(AchievementCalculator.value(AchievementStatistic.TOTAL_HOURS, CHUNITHM, TOTALS))
                 .isZero();
-        assertThat(AchievementCalculator.value(AchievementStatistic.TOTAL_HOURS, null, PLAYS))
+        assertThat(AchievementCalculator.value(AchievementStatistic.TOTAL_HOURS, null, TOTALS))
                 .isEqualTo(2);
     }
 
     @Test
     void differentActivitiesAreThoseWithACycle() {
-        assertThat(AchievementCalculator.value(AchievementStatistic.DIFFERENT_ACTIVITIES, null, PLAYS))
+        assertThat(AchievementCalculator.value(AchievementStatistic.DIFFERENT_ACTIVITIES, null, TOTALS))
                 .isEqualTo(2);
-        assertThat(AchievementCalculator.value(AchievementStatistic.DIFFERENT_ACTIVITIES, null, List.of()))
+        assertThat(AchievementCalculator.value(
+                        AchievementStatistic.DIFFERENT_ACTIVITIES, null, new Totals(List.of(), 0)))
                 .isZero();
     }
 
     @Test
+    void timesPrestigedIsNotAboutPlays() {
+        assertThat(AchievementCalculator.value(AchievementStatistic.TIMES_PRESTIGED, null, TOTALS))
+                .isEqualTo(2);
+    }
+
+    @Test
     void anyActivityUnlocksTheLevelsOnEachActivitySeparately() {
-        assertThat(AchievementCalculator.newlyReached(rule(AchievementScope.ANY_ACTIVITY, null), PLAYS, Set.of()))
+        assertThat(AchievementCalculator.newlyReached(rule(AchievementScope.ANY_ACTIVITY, null), TOTALS, Set.of()))
                 .containsExactly(
                         reached(FIRST_LEVEL, MAIMAI, 100),
                         reached(THIRD_LEVEL, MAIMAI, 300),
@@ -64,13 +72,13 @@ class AchievementCalculatorTest {
 
     @Test
     void allActivitiesUnlocksEachLevelOnce() {
-        assertThat(AchievementCalculator.newlyReached(rule(AchievementScope.ALL_ACTIVITIES, null), PLAYS, Set.of()))
+        assertThat(AchievementCalculator.newlyReached(rule(AchievementScope.ALL_ACTIVITIES, null), TOTALS, Set.of()))
                 .containsExactly(reached(FIRST_LEVEL, null, 100), reached(THIRD_LEVEL, null, 300));
     }
 
     @Test
     void oneActivityIgnoresTheOthers() {
-        assertThat(AchievementCalculator.newlyReached(rule(AchievementScope.ONE_ACTIVITY, CHUNITHM), PLAYS, Set.of()))
+        assertThat(AchievementCalculator.newlyReached(rule(AchievementScope.ONE_ACTIVITY, CHUNITHM), TOTALS, Set.of()))
                 .containsExactly(reached(FIRST_LEVEL, CHUNITHM, 100));
     }
 
@@ -79,7 +87,7 @@ class AchievementCalculatorTest {
         Set<Achievement> unlocked =
                 Set.of(new Achievement(FIRST_LEVEL, MAIMAI), new Achievement(FIRST_LEVEL, CHUNITHM));
 
-        assertThat(AchievementCalculator.newlyReached(rule(AchievementScope.ANY_ACTIVITY, null), PLAYS, unlocked))
+        assertThat(AchievementCalculator.newlyReached(rule(AchievementScope.ANY_ACTIVITY, null), TOTALS, unlocked))
                 .containsExactly(reached(THIRD_LEVEL, MAIMAI, 300));
     }
 

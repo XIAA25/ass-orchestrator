@@ -9,6 +9,8 @@ import java.util.List;
  *
  * @param scope null for a statistic that is not about activities
  * @param activityId only set when the scope is one activity
+ * @param resetsAfterPrestige repeatable: counts since the player's last prestige, and each level can be unlocked once per
+ *     run. Otherwise permanent: the all-time total, unlocked once
  * @param levels lowest threshold first
  */
 @RecordBuilder
@@ -18,5 +20,6 @@ public record AchievementRule(
         AchievementStatistic statistic,
         AchievementScope scope,
         Long activityId,
+        boolean resetsAfterPrestige,
         List<AchievementLevel> levels,
         boolean enabled) {}

@@ -1,5 +1,7 @@
 package com.ass.queue;
 
+import com.ass.domain.events.TurnOffered;
+import com.ass.domain.events.TurnOfferedBuilder;
 import com.ass.domain.queue.Activity;
 import com.ass.domain.queue.ActivityOverview;
 import com.ass.domain.queue.ActivityOverviewBuilder;
@@ -48,9 +50,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -94,6 +98,9 @@ public class QueueService {
 
     @Autowired
     private Clock clock;
+
+    @Autowired
+    private ApplicationEventPublisher applicationEventPublisher;
 
     // The admin's settings (accept times, cooldown, maximum catch-up). Read where they are used, inside the
     // transaction that holds the queue lock, so a change applies from the next offer, cooldown or join.
@@ -165,6 +172,8 @@ public class QueueService {
                     String.format("Courtesy cooldown: %d s remaining", secondsRemaining));
         }
         addInFairPlace(activityId, userId, activityEntries);
+        // Offered a seat at once, the player sees it on the page they just used: nobody has to tell them.
+        offerFreeSeats(Set.of(userId));
         return view(activityId);
     }
 
@@ -416,6 +425,7 @@ public class QueueService {
             throw new QueueActionNotAllowedException("That player is already in this queue");
         }
         addInFairPlace(activityId, userId, activityEntries);
+        offerFreeSeats();
         return view(activityId);
     }
 
@@ -486,7 +496,7 @@ public class QueueService {
 
     /**
      * Places a joining player at their fair place ({@link QueueRules#placeJoiningPlayer}) and records the
-     * cycles forgiven and the catch-up, if any. Only called by queue actions, so a session runs.
+     * cycles forgiven and the catch-up, if any. The caller then offers the free seats. Only called by queue actions, so a session runs.
      */
     private void addInFairPlace(long activityId, long userId, List<QueueEntry> activityEntries) {
         long sessionId = runningSessionId();
@@ -511,7 +521,6 @@ public class QueueService {
                             .build());
         }
         queueEntryCoreRepository.saveAll(placement.waitingToSave());
-        offerFreeSeats();
     }
 
     /**
@@ -582,15 +591,34 @@ public class QueueService {
     }
 
     private void offerFreeSeats() {
+        offerFreeSeats(Set.of());
+    }
+
+    /** @param alreadyAware players whose own offer is not announced ({@link TurnOffered}) */
+    private void offerFreeSeats(Set<Long> alreadyAware) {
         Instant now = clock.instant();
         QueueSettings settings = queueSettingsCoreRepository.find();
+        List<Activity> activities = activityCoreRepository.findAllEnabled();
         List<QueueEntry> offers = QueueRules.offerFreeSeats(
-                activityCoreRepository.findAllEnabled(),
+                activities,
                 queueEntryCoreRepository.findAll(),
                 now.plusSeconds(settings.turnOfferSeconds()),
                 now.plusSeconds(settings.crossActivityTurnOfferSeconds()));
-        if (!offers.isEmpty()) {
-            queueEntryCoreRepository.saveAll(offers);
+        if (offers.isEmpty()) {
+            return;
+        }
+        queueEntryCoreRepository.saveAll(offers);
+        Map<Long, String> activityNames = activities.stream().collect(Collectors.toMap(Activity::id, Activity::name));
+        for (QueueEntry offer : offers) {
+            if (!alreadyAware.contains(offer.userId())) {
+                // Listeners run after this transaction commits, so none can slow down or undo a queue action.
+                applicationEventPublisher.publishEvent(TurnOfferedBuilder.builder()
+                        .userId(offer.userId())
+                        .activityName(activityNames.get(offer.activityId()))
+                        .secondsToAccept(
+                                Duration.between(now, offer.offerExpiresAt()).toSeconds())
+                        .build());
+            }
         }
     }
 

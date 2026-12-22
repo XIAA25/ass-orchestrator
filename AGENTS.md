@@ -7,7 +7,7 @@ defaults. Keep non-conflicting rules and platform/tool constraints.
 
 Backend of **the ASS** (Arcade Scheduling System), the home arcade queue that succeeds Queueing-System-v3. One Spring Boot deployable made of
 Maven modules (`asso-application`, `asso-core`, `asso-repository`, `asso-rest`, `asso-security`, `asso-queue`,
-`asso-gacha`, `asso-dinner`, `asso-achievements`). Any feature module can later become its own
+`asso-discord`, `asso-gacha`, `asso-dinner`, `asso-achievements`). Any feature module can later become its own
 microservice. Root package `com.ass`. PostgreSQL + Flyway.
 
 ## Ownership first

@@ -18,6 +18,12 @@ public interface UserCoreRepository {
 
     Optional<String> findPasswordHashById(long id);
 
+    /** The user's own Discord user id. Not part of {@link User}, so it never travels in a list of users. */
+    Optional<String> findDiscordUserIdById(long id);
+
+    /** Must run in a transaction. Throws {@link com.ass.exceptions.UserNotFoundException} for an unknown user. */
+    void updateDiscordUserId(long id, String discordUserId);
+
     /**
      * Persists a new user. Throws {@link com.ass.exceptions.UsernameAlreadyTakenException} when the
      * database's case-insensitive unique index rejects the username (concurrent registrations).

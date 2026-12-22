@@ -34,4 +34,7 @@ public class UserEntity extends BaseEntity {
 
     @Column(name = "meta_game_opt_in", nullable = false)
     private boolean metaGameOptIn;
+
+    @Column(name = "discord_user_id", length = 25)
+    private String discordUserId;
 }

@@ -3,6 +3,7 @@ package com.ass.controllers;
 import com.ass.domain.authentication.AuthenticationResult;
 import com.ass.dto.LoginRequestDto;
 import com.ass.dto.RegistrationRequestDto;
+import com.ass.dto.ResetPasswordRequestDto;
 import com.ass.dto.UserDto;
 import com.ass.dtomappers.RegistrationRequestDtoMapper;
 import com.ass.dtomappers.UserDtoMapper;
@@ -67,6 +68,18 @@ public class AuthenticationController {
         String refreshToken =
                 authenticationCookieManager.readRefreshToken(request).orElseThrow(InvalidTokenException::new);
         return authenticated(authenticationService.refresh(refreshToken), response);
+    }
+
+    @PostMapping("/reset-password")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "Set a new password with a code from the admin, and log in")
+    public UserDto resetPassword(
+            @Valid @RequestBody ResetPasswordRequestDto resetPasswordRequestDto, HttpServletResponse response) {
+        AuthenticationResult authenticationResult = authenticationService.resetPassword(
+                resetPasswordRequestDto.username(),
+                resetPasswordRequestDto.code(),
+                resetPasswordRequestDto.newPassword());
+        return authenticated(authenticationResult, response);
     }
 
     @PostMapping("/logout")

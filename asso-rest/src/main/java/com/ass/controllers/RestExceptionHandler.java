@@ -1,6 +1,7 @@
 package com.ass.controllers;
 
 import com.ass.exceptions.ActivityNameAlreadyTakenException;
+import com.ass.exceptions.AdminPasswordNotChangeableException;
 import com.ass.exceptions.ImageTooLargeException;
 import com.ass.exceptions.InvalidActivityException;
 import com.ass.exceptions.InvalidActivityOrderException;
@@ -9,12 +10,14 @@ import com.ass.exceptions.InvalidCredentialsException;
 import com.ass.exceptions.InvalidDiscordUserIdException;
 import com.ass.exceptions.InvalidImageException;
 import com.ass.exceptions.InvalidPasswordException;
+import com.ass.exceptions.InvalidPasswordResetCodeException;
 import com.ass.exceptions.InvalidQueueSettingsException;
 import com.ass.exceptions.InvalidTokenException;
 import com.ass.exceptions.InvalidUsernameException;
 import com.ass.exceptions.NotFoundException;
 import com.ass.exceptions.QueueActionNotAllowedException;
 import com.ass.exceptions.UsernameAlreadyTakenException;
+import com.ass.exceptions.WrongCurrentPasswordException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -32,12 +35,14 @@ public class RestExceptionHandler {
     @ExceptionHandler({
         InvalidUsernameException.class,
         InvalidPasswordException.class,
+        InvalidPasswordResetCodeException.class,
         InvalidActivityException.class,
         InvalidActivityOrderException.class,
         InvalidBrandingException.class,
         InvalidDiscordUserIdException.class,
         InvalidQueueSettingsException.class,
-        InvalidImageException.class
+        InvalidImageException.class,
+        WrongCurrentPasswordException.class
     })
     public ProblemDetail handleInvalidInput(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
@@ -51,6 +56,7 @@ public class RestExceptionHandler {
     @ExceptionHandler({
         UsernameAlreadyTakenException.class,
         ActivityNameAlreadyTakenException.class,
+        AdminPasswordNotChangeableException.class,
         QueueActionNotAllowedException.class
     })
     public ProblemDetail handleConflict(RuntimeException exception) {

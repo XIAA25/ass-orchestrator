@@ -1,15 +1,18 @@
 package com.ass.controllers;
 
 import com.ass.contextholder.CurrentUserContextHolder;
+import com.ass.dto.ChangePasswordRequestDto;
 import com.ass.dto.DiscordSettingsDto;
 import com.ass.dto.DiscordSettingsDtoBuilder;
 import com.ass.dto.UpdateDiscordSettingsRequestDto;
 import com.ass.dto.UserDto;
 import com.ass.dtomappers.UserDtoMapper;
 import com.ass.genericrepositories.DiscordMessenger;
+import com.ass.services.AuthenticationService;
 import com.ass.services.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -32,6 +35,9 @@ public class UserController {
     private UserService userService;
 
     @Autowired
+    private AuthenticationService authenticationService;
+
+    @Autowired
     private DiscordMessenger discordMessenger;
 
     @Autowired
@@ -42,6 +48,17 @@ public class UserController {
     @Operation(summary = "The logged-in user")
     public UserDto getCurrentUser() {
         return userDtoMapper.toDto(currentUserContextHolder.getCurrentUser());
+    }
+
+    @PutMapping("/me/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
+    @Operation(summary = "Change one's own password, giving the current one. Not for admins: 409")
+    public void changePassword(@Valid @RequestBody ChangePasswordRequestDto changePasswordRequestDto) {
+        authenticationService.changePassword(
+                currentUserContextHolder.getCurrentUser().id(),
+                changePasswordRequestDto.currentPassword(),
+                changePasswordRequestDto.newPassword());
     }
 
     @GetMapping("/me/discord")

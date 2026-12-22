@@ -6,6 +6,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -37,4 +38,10 @@ public class UserEntity extends BaseEntity {
 
     @Column(name = "discord_user_id", length = 25)
     private String discordUserId;
+
+    @Column(name = "password_reset_code_hash", length = 100)
+    private String passwordResetCodeHash;
+
+    @Column(name = "password_reset_code_expires_at")
+    private Instant passwordResetCodeExpiresAt;
 }

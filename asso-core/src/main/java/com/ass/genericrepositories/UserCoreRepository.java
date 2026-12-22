@@ -1,6 +1,7 @@
 package com.ass.genericrepositories;
 
 import com.ass.domain.user.User;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -17,6 +18,18 @@ public interface UserCoreRepository {
     Optional<User> findByUsernameIgnoreCase(String username);
 
     Optional<String> findPasswordHashById(long id);
+
+    /** Must run in a transaction. Also clears the user's reset code: it was for the password being replaced. */
+    void updatePasswordHash(long id, String passwordHash);
+
+    /**
+     * The hash of the user's reset code, if they have one that is still valid at {@code now}. Must run in the
+     * transaction that uses the code: the user stays locked until it ends, so a code sent twice at once works once.
+     */
+    Optional<String> findPasswordResetCodeHashForUpdate(long id, Instant now);
+
+    /** Must run in a transaction. Replaces the user's previous code, if any. */
+    void updatePasswordResetCode(long id, String codeHash, Instant expiresAt);
 
     /** The user's own Discord user id. Not part of {@link User}, so it never travels in a list of users. */
     Optional<String> findDiscordUserIdById(long id);

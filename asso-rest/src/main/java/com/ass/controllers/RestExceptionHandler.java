@@ -5,6 +5,7 @@ import com.ass.exceptions.AdminNotBannableException;
 import com.ass.exceptions.AdminPasswordNotChangeableException;
 import com.ass.exceptions.DinnerActionNotAllowedException;
 import com.ass.exceptions.ImageTooLargeException;
+import com.ass.exceptions.InvalidAchievementRuleException;
 import com.ass.exceptions.InvalidActivityException;
 import com.ass.exceptions.InvalidActivityOrderException;
 import com.ass.exceptions.InvalidBrandingException;
@@ -41,6 +42,7 @@ public class RestExceptionHandler {
         InvalidUsernameException.class,
         InvalidPasswordException.class,
         InvalidPasswordResetCodeException.class,
+        InvalidAchievementRuleException.class,
         InvalidActivityException.class,
         InvalidActivityOrderException.class,
         InvalidBrandingException.class,

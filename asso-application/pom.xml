@@ -37,6 +37,10 @@
         </dependency>
         <dependency>
             <groupId>com.ass</groupId>
+            <artifactId>asso-achievements</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.ass</groupId>
             <artifactId>asso-discord</artifactId>
         </dependency>
         <dependency>

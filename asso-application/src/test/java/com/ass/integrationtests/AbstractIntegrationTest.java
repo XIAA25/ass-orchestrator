@@ -90,6 +90,8 @@ public abstract class AbstractIntegrationTest {
         jdbcTemplate.update("DELETE FROM dinner_restaurant");
         // The dinner settings keep their single row: they are reset to the defaults of migration V14.
         jdbcTemplate.update("UPDATE dinner_settings SET voting_minutes = 30, ordering_minutes = 30");
+        jdbcTemplate.update("DELETE FROM achievement_level");
+        jdbcTemplate.update("DELETE FROM achievement_rule");
         jdbcTemplate.update("DELETE FROM app_user");
     }
 

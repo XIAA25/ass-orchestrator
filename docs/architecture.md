@@ -1,6 +1,6 @@
 # Backend Architecture — ass-orchestrator
 
-> Recorded: 2026-12-21 · Status: implemented so far: `asso-core`, `asso-repository`, `asso-security`, `asso-rest`, `asso-application`, `asso-queue` (activities, the fair queue, pause, courtesy cooldown, admin queue actions, sessions and the board read by the dashboard, behind `QueueFacade`), `asso-discord`, and `asso-dinner` (the dinner poll and its restaurants, behind `DinnerFacade`). Core services so far: users, branding (`BrandingService`, the `branding` table) and images (`ImageService`, the `image` table, ADR-004). The other feature modules are added with their step. Decisions: [ADR-002](./decisions/ADR-002-modular-orchestrator.md), [ADR-003](./decisions/ADR-003-postgresql.md), [ADR-004](./decisions/ADR-004-images-in-database.md), [ADR-005](./decisions/ADR-005-reference-conventions.md)
+> Recorded: 2026-12-21 · Status: implemented so far: `asso-core`, `asso-repository`, `asso-security`, `asso-rest`, `asso-application`, `asso-queue` (activities, the fair queue, pause, courtesy cooldown, admin queue actions, sessions and the board read by the dashboard, behind `QueueFacade`), `asso-discord`, `asso-dinner` (the dinner poll and its restaurants, behind `DinnerFacade`), and `asso-achievements` (the rules the admin writes, behind `AchievementFacade`; nothing unlocks yet). Core services so far: users, branding (`BrandingService`, the `branding` table) and images (`ImageService`, the `image` table, ADR-004). The other feature modules are added with their step. Decisions: [ADR-002](./decisions/ADR-002-modular-orchestrator.md), [ADR-003](./decisions/ADR-003-postgresql.md), [ADR-004](./decisions/ADR-004-images-in-database.md), [ADR-005](./decisions/ADR-005-reference-conventions.md)
 
 Update this document **in the same change** whenever module boundaries, facades, ports, data
 ownership or dependency rules change. The same applies to the diagrams.
@@ -165,6 +165,9 @@ only read to sort the board: seats are always offered in the order of the activi
 **Dinner: one lock too**, with its own key (`DinnerCoreRepository.lockDinner()`), taken first by every change to the poll,
 the restaurants and the dinner settings. A vote therefore never lands in a phase that is just ending, and a phase ends
 once. It never waits for the queues. `DinnerDeadlineScheduler` ends a phase whose stored deadline has passed.
+
+**Meta-game: one lock**, with its own key (`AchievementRuleCoreRepository.lockMetaGame()`), taken first by every change to
+the achievements. It never waits for the queues or the dinner.
 
 **Last seen** (`app_user.last_seen_at`, a core column): the token filter notes each authenticated request through
 `UserService.recordSeen`, which writes at most once a minute. The dinner poll uses it to know who is around.

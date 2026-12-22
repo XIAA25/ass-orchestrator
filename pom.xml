@@ -18,7 +18,7 @@
     <description>Backend of the Arcade Scheduling System</description>
 
     <!-- Feature modules are added in the step that implements them, not before: an empty module has
-         no call path. Still to come: asso-gacha, asso-achievements. -->
+         no call path. Still to come: asso-gacha. -->
     <modules>
         <module>asso-core</module>
         <module>asso-repository</module>
@@ -26,6 +26,7 @@
         <module>asso-rest</module>
         <module>asso-queue</module>
         <module>asso-dinner</module>
+        <module>asso-achievements</module>
         <module>asso-discord</module>
         <module>asso-application</module>
     </modules>
@@ -70,6 +71,11 @@
             <dependency>
                 <groupId>com.ass</groupId>
                 <artifactId>asso-dinner</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.ass</groupId>
+                <artifactId>asso-achievements</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

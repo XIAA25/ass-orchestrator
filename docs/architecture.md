@@ -149,14 +149,15 @@ that span activities (a player holds at most one offer and plays on at most one 
 offer while playing elsewhere switches activity). The queue rules, including the fair queue's placement on
 join, are pure functions in `asso-queue`'s `QueueRules`, called by `QueueService` under that lock. The fair
 queue's stored state (`queue_fairness_credit`, behind the `FairnessCreditCoreRepository` port) is changed
-under the same lock.
+under the same lock. Each player's order of the activities (`queue_activity_order`) is written under it too, but is
+only read to sort the board: seats are always offered in the order of the activities' names, the same for everyone.
 
-## Real-time updates (OPEN)
+## Real-time updates: polling (DECIDED 2026-12-22)
 
-v2 pushed "something changed" to every browser with Server-Sent Events, and the page reloaded. The ASS
-needs a push channel from orchestrator to dashboard. Candidates: SSE (one-way, simple, automatic
-reconnect) or WebSocket. Linked constraint: the browser `EventSource` API cannot set headers, so if
-SSE is chosen, authentication should use a cookie. See [open questions](../../docs/open-questions.md#architecture).
+The dashboard polls `GET /api/board` every 2 seconds. v2 pushed "something changed" to every browser with
+Server-Sent Events; the ASS does not, because polling is simpler, recovers by itself after a network drop, and no
+need for the push was found. If the delay or the load ever becomes a real problem at an event, SSE is the choice over WebSocket
+(only the server has something to say, and the login cookie is sent automatically). Neither reaches a locked phone.
 
 ## Deployment
 

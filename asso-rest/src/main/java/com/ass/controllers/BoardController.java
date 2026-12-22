@@ -1,5 +1,6 @@
 package com.ass.controllers;
 
+import com.ass.contextholder.CurrentUserContextHolder;
 import com.ass.dto.BoardDto;
 import com.ass.dtomappers.BoardDtoMapper;
 import com.ass.facades.QueueFacade;
@@ -18,14 +19,19 @@ public class BoardController {
     private QueueFacade queueFacade;
 
     @Autowired
+    private CurrentUserContextHolder currentUserContextHolder;
+
+    @Autowired
     private BoardDtoMapper boardDtoMapper;
 
     @GetMapping("/api/board")
     @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
     @Operation(
             summary = "Every activity that is on with its queue, the pause, the session and the server's time",
-            description = "Meant to be polled: its cost does not grow with the number of activities or players")
+            description =
+                    "The activities come in the logged-in player's own order. Meant to be polled: its cost does not grow with the number of activities or players")
     public BoardDto getBoard() {
-        return boardDtoMapper.toDto(queueFacade.getBoard());
+        return boardDtoMapper.toDto(
+                queueFacade.getBoard(currentUserContextHolder.getCurrentUser().id()));
     }
 }

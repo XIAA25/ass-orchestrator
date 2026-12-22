@@ -30,6 +30,7 @@ import com.ass.exceptions.ActivityNotFoundException;
 import com.ass.exceptions.QueueActionNotAllowedException;
 import com.ass.exceptions.UserNotFoundException;
 import com.ass.genericrepositories.ActivityCoreRepository;
+import com.ass.genericrepositories.ActivityOrderCoreRepository;
 import com.ass.genericrepositories.ArcadeSessionCoreRepository;
 import com.ass.genericrepositories.CourtesyCooldownCoreRepository;
 import com.ass.genericrepositories.FairnessCreditCoreRepository;
@@ -72,6 +73,9 @@ public class QueueService {
 
     @Autowired
     private ActivityCoreRepository activityCoreRepository;
+
+    @Autowired
+    private ActivityOrderCoreRepository activityOrderCoreRepository;
 
     @Autowired
     private QueueStateCoreRepository queueStateCoreRepository;
@@ -285,6 +289,25 @@ public class QueueService {
     public QueueSettings updateSettings(QueueSettings settings) {
         queueEntryCoreRepository.lockAllQueues();
         return queueSettingsCoreRepository.save(settings);
+    }
+
+    /**
+     * Replaces the order in which the player sees the activities (already checked for duplicates). Takes the queue
+     * lock so that two saves by the same player cannot mix. Allowed while paused or without a session: it changes no
+     * queue state.
+     */
+    @Transactional
+    public void updateActivityOrder(long userId, List<Long> activityIds) {
+        queueEntryCoreRepository.lockAllQueues();
+        // An activity that is off is accepted: the admin may switch one off while the player arranges the list.
+        List<Long> existingIds =
+                activityCoreRepository.findAll().stream().map(Activity::id).toList();
+        for (Long activityId : activityIds) {
+            if (!existingIds.contains(activityId)) {
+                throw new ActivityNotFoundException(activityId);
+            }
+        }
+        activityOrderCoreRepository.replace(userId, activityIds);
     }
 
     /** Admin: starts a session. Queue actions only work while a session runs. */
@@ -653,9 +676,11 @@ public class QueueService {
      * Everything the main screen shows, read in one transaction so it is one consistent moment. Each data set
      * is loaded once for all activities, so the number of queries does not grow with the number of activities
      * or players (polling clients call this every few seconds).
+     *
+     * @param userId who looks at it: the activities come in this player's own order
      */
     @Transactional(readOnly = true)
-    public Board getBoard() {
+    public Board getBoard(long userId) {
         Optional<ArcadeSession> session = arcadeSessionCoreRepository.findRunning();
         List<QueueEntry> allEntries = queueEntryCoreRepository.findAll();
         Map<Long, String> usernames = usernamesOf(allEntries);
@@ -671,7 +696,7 @@ public class QueueService {
             credits = fairnessCreditCoreRepository.findBySessionId(sessionId);
         }
         List<BoardActivity> activities = new ArrayList<>();
-        for (Activity activity : activityCoreRepository.findAllEnabled()) {
+        for (Activity activity : enabledActivitiesInOrderOf(userId)) {
             List<QueueEntry> entries = QueueRules.entriesOf(activity.id(), allEntries);
             Function<QueueEntry, QueuePlayer> toPlayer = playerMapping(
                     usernames,
@@ -693,6 +718,19 @@ public class QueueService {
                 .activities(activities)
                 .queueSettings(queueSettingsCoreRepository.find())
                 .build();
+    }
+
+    // Only for display. Seats are always offered in the order of findAllEnabled (by name), the same for everyone.
+    private List<Activity> enabledActivitiesInOrderOf(long userId) {
+        List<Long> order = activityOrderCoreRepository.findActivityIdsInOrder(userId);
+        Map<Long, Integer> places = new HashMap<>();
+        for (int index = 0; index < order.size(); index++) {
+            places.put(order.get(index), index);
+        }
+        // The sort is stable: activities without a place come last and stay sorted by name.
+        return activityCoreRepository.findAllEnabled().stream()
+                .sorted(Comparator.comparingInt(activity -> places.getOrDefault(activity.id(), Integer.MAX_VALUE)))
+                .toList();
     }
 
     private Map<Long, String> usernamesOf(List<QueueEntry> entries) {

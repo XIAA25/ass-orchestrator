@@ -3,6 +3,7 @@ package com.ass.controllers;
 import com.ass.exceptions.ActivityNameAlreadyTakenException;
 import com.ass.exceptions.ImageTooLargeException;
 import com.ass.exceptions.InvalidActivityException;
+import com.ass.exceptions.InvalidActivityOrderException;
 import com.ass.exceptions.InvalidBrandingException;
 import com.ass.exceptions.InvalidCredentialsException;
 import com.ass.exceptions.InvalidImageException;
@@ -31,6 +32,7 @@ public class RestExceptionHandler {
         InvalidUsernameException.class,
         InvalidPasswordException.class,
         InvalidActivityException.class,
+        InvalidActivityOrderException.class,
         InvalidBrandingException.class,
         InvalidQueueSettingsException.class,
         InvalidImageException.class

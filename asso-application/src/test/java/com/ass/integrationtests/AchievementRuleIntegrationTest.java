@@ -14,6 +14,7 @@ import com.ass.domain.achievement.AchievementLevel;
 import com.ass.domain.achievement.AchievementLevelBuilder;
 import com.ass.domain.achievement.AchievementRule;
 import com.ass.domain.achievement.AchievementRuleBuilder;
+import com.ass.domain.achievement.AchievementRuleOverview;
 import com.ass.domain.achievement.AchievementScope;
 import com.ass.domain.achievement.AchievementStatistic;
 import com.ass.domain.queue.ActivityBuilder;
@@ -183,7 +184,7 @@ class AchievementRuleIntegrationTest extends AbstractIntegrationTest {
                 .build();
         int attempts = 8;
         CountDownLatch start = new CountDownLatch(1);
-        List<Future<AchievementRule>> results = new ArrayList<>();
+        List<Future<AchievementRuleOverview>> results = new ArrayList<>();
         try (ExecutorService executor = Executors.newFixedThreadPool(attempts)) {
             for (int attempt = 0; attempt < attempts; attempt++) {
                 results.add(executor.submit(() -> {
@@ -192,7 +193,7 @@ class AchievementRuleIntegrationTest extends AbstractIntegrationTest {
                 }));
             }
             start.countDown();
-            for (Future<AchievementRule> result : results) {
+            for (Future<AchievementRuleOverview> result : results) {
                 result.get();
             }
         }

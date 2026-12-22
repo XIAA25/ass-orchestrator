@@ -102,7 +102,7 @@ public class UserService {
         userCoreRepository.updateDiscordUserId(id, discordUserId);
     }
 
-    /** Switches the meta-game (gacha and achievements together) on or off for the user. Nothing is deleted. */
+    /** Only stores the choice; {@link MetaGameService#updateOptIn} is the whole action. */
     @Transactional
     public void updateMetaGameOptIn(long id, boolean metaGameOptIn) {
         userCoreRepository.updateMetaGameOptIn(id, metaGameOptIn);

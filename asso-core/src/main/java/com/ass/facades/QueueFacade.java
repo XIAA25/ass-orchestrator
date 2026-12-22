@@ -5,9 +5,11 @@ import com.ass.domain.queue.ActivityOverview;
 import com.ass.domain.queue.ActivityQueue;
 import com.ass.domain.queue.ArcadeSession;
 import com.ass.domain.queue.Board;
+import com.ass.domain.queue.CycleTotals;
 import com.ass.domain.queue.QueueSettings;
 import com.ass.domain.queue.QueueStatus;
 import com.ass.domain.queue.SessionSummary;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -133,4 +135,7 @@ public interface QueueFacade {
 
     /** The running session's totals so far. */
     SessionSummary getCurrentSessionSummary();
+
+    /** These players' cycles and play time per activity, over all sessions; only the activities they have cycles on. */
+    List<CycleTotals> sumCycles(Collection<Long> userIds);
 }

@@ -6,6 +6,7 @@ import com.ass.domain.queue.ActivityOverview;
 import com.ass.domain.queue.ActivityQueue;
 import com.ass.domain.queue.ArcadeSession;
 import com.ass.domain.queue.Board;
+import com.ass.domain.queue.CycleTotals;
 import com.ass.domain.queue.QueueSettings;
 import com.ass.domain.queue.QueueStatus;
 import com.ass.domain.queue.SessionSummary;
@@ -16,6 +17,7 @@ import com.ass.exceptions.InvalidActivityOrderException;
 import com.ass.exceptions.InvalidQueueSettingsException;
 import com.ass.facades.QueueFacade;
 import com.ass.genericrepositories.ActivityCoreRepository;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -271,5 +273,10 @@ public class QueueFacadeImpl implements QueueFacade {
     @Override
     public SessionSummary getCurrentSessionSummary() {
         return sessionHistoryService.getCurrentSessionSummary();
+    }
+
+    @Override
+    public List<CycleTotals> sumCycles(Collection<Long> userIds) {
+        return sessionHistoryService.sumCycles(userIds);
     }
 }

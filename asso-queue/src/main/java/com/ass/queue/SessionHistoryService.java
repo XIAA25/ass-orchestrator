@@ -13,6 +13,7 @@ import com.ass.genericrepositories.ActivityCoreRepository;
 import com.ass.genericrepositories.ArcadeSessionCoreRepository;
 import com.ass.genericrepositories.PlayCoreRepository;
 import com.ass.services.UserService;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -21,7 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Read-only session history: changes nothing, so it takes no queue lock. */
+/** Read-only history of the sessions and their plays: changes nothing, so it takes no queue lock. */
 @Service
 public class SessionHistoryService {
 
@@ -57,6 +58,11 @@ public class SessionHistoryService {
     public SessionSummary getCurrentSessionSummary() {
         return summarize(
                 arcadeSessionCoreRepository.findRunning().orElseThrow(ArcadeSessionNotFoundException::noneRunning));
+    }
+
+    @Transactional(readOnly = true)
+    public List<CycleTotals> sumCycles(Collection<Long> userIds) {
+        return playCoreRepository.sumCountedPlaysOfUsers(userIds);
     }
 
     // Totals come from the session's counted plays, so a new session starts at zero by construction.

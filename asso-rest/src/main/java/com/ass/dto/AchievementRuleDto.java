@@ -5,6 +5,7 @@ import com.ass.domain.achievement.AchievementStatistic;
 import io.soabase.recordbuilder.core.RecordBuilder;
 import java.util.List;
 
+/** @param unlockedThresholds the levels somebody has: they stay, and what the rule counts is then fixed */
 @RecordBuilder
 public record AchievementRuleDto(
         Long id,
@@ -13,4 +14,5 @@ public record AchievementRuleDto(
         AchievementScope scope,
         Long activityId,
         List<AchievementLevelDto> levels,
-        boolean enabled) {}
+        boolean enabled,
+        List<Integer> unlockedThresholds) {}

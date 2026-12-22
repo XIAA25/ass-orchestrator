@@ -38,6 +38,7 @@ public class AchievementRuleEntityMapper {
 
     private static AchievementLevel toLevel(AchievementLevelEntity achievementLevelEntity) {
         return AchievementLevelBuilder.builder()
+                .id(achievementLevelEntity.getId())
                 .threshold(achievementLevelEntity.getThreshold())
                 .reward(achievementLevelEntity.getReward())
                 .build();

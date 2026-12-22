@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.ass.domain.achievement.AchievementLevelBuilder;
 import com.ass.domain.achievement.AchievementRule;
 import com.ass.domain.achievement.AchievementRuleBuilder;
+import com.ass.domain.achievement.AchievementRuleOverviewBuilder;
 import com.ass.domain.achievement.AchievementScope;
 import com.ass.domain.achievement.AchievementStatistic;
 import com.ass.dto.AchievementLevelDto;
@@ -29,7 +30,10 @@ class AchievementRuleDtoMapperTest {
 
     @Test
     void toDtoCopiesEveryField() {
-        assertThat(achievementRuleDtoMapper.toDto(rule(4L, false)))
+        assertThat(achievementRuleDtoMapper.toDto(AchievementRuleOverviewBuilder.builder()
+                        .achievementRule(rule(4L, false))
+                        .unlockedThresholds(List.of(3))
+                        .build()))
                 .usingRecursiveComparison()
                 .isEqualTo(AchievementRuleDtoBuilder.builder()
                         .id(4L)
@@ -39,6 +43,7 @@ class AchievementRuleDtoMapperTest {
                         .activityId(7L)
                         .levels(LEVEL_DTOS)
                         .enabled(false)
+                        .unlockedThresholds(List.of(3))
                         .build());
     }
 

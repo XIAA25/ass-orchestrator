@@ -4,6 +4,7 @@ import com.ass.domain.achievement.AchievementLevel;
 import com.ass.domain.achievement.AchievementLevelBuilder;
 import com.ass.domain.achievement.AchievementRule;
 import com.ass.domain.achievement.AchievementRuleBuilder;
+import com.ass.domain.achievement.AchievementRuleOverview;
 import com.ass.dto.AchievementLevelDto;
 import com.ass.dto.AchievementLevelDtoBuilder;
 import com.ass.dto.AchievementRuleDto;
@@ -16,7 +17,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class AchievementRuleDtoMapper {
 
-    public AchievementRuleDto toDto(AchievementRule achievementRule) {
+    public AchievementRuleDto toDto(AchievementRuleOverview achievementRuleOverview) {
+        AchievementRule achievementRule = achievementRuleOverview.achievementRule();
         return AchievementRuleDtoBuilder.builder()
                 .id(achievementRule.id())
                 .name(achievementRule.name())
@@ -30,6 +32,7 @@ public class AchievementRuleDtoMapper {
                                 .build())
                         .toList())
                 .enabled(achievementRule.enabled())
+                .unlockedThresholds(achievementRuleOverview.unlockedThresholds())
                 .build();
     }
 

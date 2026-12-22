@@ -32,12 +32,13 @@ public class AdminBrandingController {
 
     @PutMapping
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Replace the arcade's name and both colours; the logo is kept")
+    @Operation(summary = "Replace the arcade's name, both colours and the currency's name; the logo is kept")
     public BrandingDto update(@Valid @RequestBody UpdateBrandingRequestDto updateBrandingRequestDto) {
         return brandingDtoMapper.toDto(brandingService.update(
                 updateBrandingRequestDto.name(),
                 updateBrandingRequestDto.primaryColor(),
-                updateBrandingRequestDto.secondaryColor()));
+                updateBrandingRequestDto.secondaryColor(),
+                updateBrandingRequestDto.currencyName()));
     }
 
     @PutMapping(path = "/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

@@ -1,5 +1,6 @@
 package com.ass.controllers;
 
+import com.ass.exceptions.AchievementAlreadyUnlockedException;
 import com.ass.exceptions.ActivityNameAlreadyTakenException;
 import com.ass.exceptions.AdminNotBannableException;
 import com.ass.exceptions.AdminPasswordNotChangeableException;
@@ -18,6 +19,7 @@ import com.ass.exceptions.InvalidPasswordResetCodeException;
 import com.ass.exceptions.InvalidQueueSettingsException;
 import com.ass.exceptions.InvalidTokenException;
 import com.ass.exceptions.InvalidUsernameException;
+import com.ass.exceptions.MetaGameOffException;
 import com.ass.exceptions.NotFoundException;
 import com.ass.exceptions.QueueActionNotAllowedException;
 import com.ass.exceptions.RestaurantNameAlreadyTakenException;
@@ -63,10 +65,12 @@ public class RestExceptionHandler {
 
     @ExceptionHandler({
         UsernameAlreadyTakenException.class,
+        AchievementAlreadyUnlockedException.class,
         ActivityNameAlreadyTakenException.class,
         AdminNotBannableException.class,
         AdminPasswordNotChangeableException.class,
         DinnerActionNotAllowedException.class,
+        MetaGameOffException.class,
         QueueActionNotAllowedException.class,
         RestaurantNameAlreadyTakenException.class,
         UserBannedException.class

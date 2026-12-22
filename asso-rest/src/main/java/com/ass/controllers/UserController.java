@@ -10,6 +10,7 @@ import com.ass.dto.UserDto;
 import com.ass.dtomappers.UserDtoMapper;
 import com.ass.genericrepositories.DiscordMessenger;
 import com.ass.services.AuthenticationService;
+import com.ass.services.MetaGameService;
 import com.ass.services.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -37,6 +38,9 @@ public class UserController {
 
     @Autowired
     private AuthenticationService authenticationService;
+
+    @Autowired
+    private MetaGameService metaGameService;
 
     @Autowired
     private DiscordMessenger discordMessenger;
@@ -89,7 +93,7 @@ public class UserController {
     @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
     @Operation(summary = "Switch the meta-game (gacha and achievements together) on or off for oneself")
     public void updateMetaGame(@Valid @RequestBody UpdateMetaGameRequestDto updateMetaGameRequestDto) {
-        userService.updateMetaGameOptIn(
+        metaGameService.updateOptIn(
                 currentUserContextHolder.getCurrentUser().id(), updateMetaGameRequestDto.metaGameOptIn());
     }
 }

@@ -1,8 +1,10 @@
 package com.ass.controllers;
 
+import com.ass.dto.AchievementPreviewDto;
 import com.ass.dto.AchievementRuleDto;
 import com.ass.dto.CreateAchievementRuleRequestDto;
 import com.ass.dto.UpdateAchievementRuleRequestDto;
+import com.ass.dtomappers.AchievementPreviewDtoMapper;
 import com.ass.dtomappers.AchievementRuleDtoMapper;
 import com.ass.facades.AchievementFacade;
 import io.swagger.v3.oas.annotations.Operation;
@@ -33,6 +35,9 @@ public class AdminAchievementController {
     @Autowired
     private AchievementRuleDtoMapper achievementRuleDtoMapper;
 
+    @Autowired
+    private AchievementPreviewDtoMapper achievementPreviewDtoMapper;
+
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Every achievement rule, on or off, sorted by name")
@@ -45,7 +50,7 @@ public class AdminAchievementController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Add an achievement rule; it starts on")
+    @Operation(summary = "Add an achievement rule; it starts on, and is unlocked at once for who already reached it")
     public AchievementRuleDto createRule(
             @Valid @RequestBody CreateAchievementRuleRequestDto createAchievementRuleRequestDto) {
         return achievementRuleDtoMapper.toDto(
@@ -60,5 +65,25 @@ public class AdminAchievementController {
             @Valid @RequestBody UpdateAchievementRuleRequestDto updateAchievementRuleRequestDto) {
         return achievementRuleDtoMapper.toDto(
                 achievementFacade.updateRule(achievementRuleDtoMapper.toDomain(id, updateAchievementRuleRequestDto)));
+    }
+
+    // POST only because the rule travels in the body: a preview changes nothing.
+    @PostMapping("/preview")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "What adding this achievement rule would unlock and pay at once")
+    public AchievementPreviewDto previewCreate(
+            @Valid @RequestBody CreateAchievementRuleRequestDto createAchievementRuleRequestDto) {
+        return achievementPreviewDtoMapper.toDto(
+                achievementFacade.previewRule(achievementRuleDtoMapper.toDomain(createAchievementRuleRequestDto)));
+    }
+
+    @PostMapping("/{id}/preview")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "What this change to an achievement rule would unlock and pay at once")
+    public AchievementPreviewDto previewUpdate(
+            @PathVariable long id,
+            @Valid @RequestBody UpdateAchievementRuleRequestDto updateAchievementRuleRequestDto) {
+        return achievementPreviewDtoMapper.toDto(
+                achievementFacade.previewRule(achievementRuleDtoMapper.toDomain(id, updateAchievementRuleRequestDto)));
     }
 }

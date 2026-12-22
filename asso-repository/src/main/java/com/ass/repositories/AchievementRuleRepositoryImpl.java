@@ -10,6 +10,7 @@ import com.ass.genericrepositories.AchievementRuleCoreRepository;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,9 +18,6 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class AchievementRuleRepositoryImpl implements AchievementRuleCoreRepository {
-
-    // Arbitrary but fixed, and different from the queues' and the dinner's keys: they never wait for each other.
-    static final long META_GAME_LOCK_KEY = 7_301_003L;
 
     @Autowired
     private AchievementRuleRepository achievementRuleRepository;
@@ -31,11 +29,6 @@ public class AchievementRuleRepositoryImpl implements AchievementRuleCoreReposit
     private AchievementRuleEntityMapper achievementRuleEntityMapper;
 
     @Override
-    public void lockMetaGame() {
-        achievementRuleRepository.lockWithAdvisoryLock(META_GAME_LOCK_KEY);
-    }
-
-    @Override
     public List<AchievementRule> findAll() {
         Map<Long, List<AchievementLevelEntity>> levelsByRule =
                 achievementLevelRepository.findAllOrderByThreshold().stream()
@@ -44,6 +37,14 @@ public class AchievementRuleRepositoryImpl implements AchievementRuleCoreReposit
                 .map(rule ->
                         achievementRuleEntityMapper.toDomain(rule, levelsByRule.getOrDefault(rule.getId(), List.of())))
                 .toList();
+    }
+
+    @Override
+    public Optional<AchievementRule> findById(long id) {
+        return achievementRuleRepository
+                .findById(id)
+                .map(rule ->
+                        achievementRuleEntityMapper.toDomain(rule, achievementLevelRepository.findAllByRuleId(id)));
     }
 
     @Override

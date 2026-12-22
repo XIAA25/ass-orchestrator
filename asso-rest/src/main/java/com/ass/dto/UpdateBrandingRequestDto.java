@@ -13,4 +13,7 @@ public record UpdateBrandingRequestDto(
         String primaryColor,
 
         @NotNull @Schema(example = "#5b4bff", description = "The second colour, #rrggbb: information accents")
-        String secondaryColor) {}
+        String secondaryColor,
+
+        @NotNull @Schema(example = "XIAA-dollars", description = "What the arcade calls its currency, 1-30 characters")
+        String currencyName) {}

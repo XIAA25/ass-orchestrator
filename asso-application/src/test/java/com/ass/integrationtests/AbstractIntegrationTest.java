@@ -78,7 +78,7 @@ public abstract class AbstractIntegrationTest {
         jdbcTemplate.update("DELETE FROM queue_activity");
         // The branding keeps its single row: it is reset to the defaults of migration V7.
         jdbcTemplate.update("UPDATE branding SET name = 'Arcade Scheduling System', primary_color = '#2563eb',"
-                + " secondary_color = '#5b4bff',"
+                + " secondary_color = '#5b4bff', currency_name = 'coins',"
                 + " logo_image_id = NULL");
         jdbcTemplate.update("DELETE FROM image");
         // The queue settings keep their single row: they are reset to the defaults of migration V9.
@@ -90,6 +90,8 @@ public abstract class AbstractIntegrationTest {
         jdbcTemplate.update("DELETE FROM dinner_restaurant");
         // The dinner settings keep their single row: they are reset to the defaults of migration V14.
         jdbcTemplate.update("UPDATE dinner_settings SET voting_minutes = 30, ordering_minutes = 30");
+        jdbcTemplate.update("DELETE FROM currency_transaction");
+        jdbcTemplate.update("DELETE FROM achievement_unlock");
         jdbcTemplate.update("DELETE FROM achievement_level");
         jdbcTemplate.update("DELETE FROM achievement_rule");
         jdbcTemplate.update("DELETE FROM app_user");

@@ -11,6 +11,6 @@ public interface AchievementLevelRepository extends JpaRepository<AchievementLev
     @Query("select l from AchievementLevelEntity l order by l.threshold")
     List<AchievementLevelEntity> findAllOrderByThreshold();
 
-    @Query("select l from AchievementLevelEntity l where l.ruleId = :ruleId")
+    @Query("select l from AchievementLevelEntity l where l.ruleId = :ruleId order by l.threshold")
     List<AchievementLevelEntity> findAllByRuleId(@Param("ruleId") long ruleId);
 }

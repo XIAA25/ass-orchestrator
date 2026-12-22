@@ -30,6 +30,7 @@ class AchievementRuleEntityMapperTest {
                 .scope(AchievementScope.ONE_ACTIVITY)
                 .activityId(7L)
                 .levels(List.of(AchievementLevelBuilder.builder()
+                        .id(9L)
                         .threshold(1000)
                         .reward(5000)
                         .build()))
@@ -40,13 +41,14 @@ class AchievementRuleEntityMapperTest {
 
         achievementRuleEntityMapper.copyToEntity(achievementRule, achievementRuleEntity);
 
-        assertThat(achievementRuleEntityMapper.toDomain(
-                        achievementRuleEntity,
-                        List.of(AchievementLevelEntity.builder()
-                                .ruleId(4)
-                                .threshold(1000)
-                                .reward(5000)
-                                .build())))
+        AchievementLevelEntity achievementLevelEntity = AchievementLevelEntity.builder()
+                .ruleId(4)
+                .threshold(1000)
+                .reward(5000)
+                .build();
+        achievementLevelEntity.setId(9L);
+
+        assertThat(achievementRuleEntityMapper.toDomain(achievementRuleEntity, List.of(achievementLevelEntity)))
                 .usingRecursiveComparison()
                 .isEqualTo(achievementRule);
     }

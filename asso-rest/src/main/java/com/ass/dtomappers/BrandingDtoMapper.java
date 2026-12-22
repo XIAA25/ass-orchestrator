@@ -14,6 +14,7 @@ public class BrandingDtoMapper {
                 .name(branding.name())
                 .primaryColor(branding.primaryColor())
                 .secondaryColor(branding.secondaryColor())
+                .currencyName(branding.currencyName())
                 .logoUrl(branding.logoImageId() == null ? null : "/api/images/" + branding.logoImageId())
                 .build();
     }

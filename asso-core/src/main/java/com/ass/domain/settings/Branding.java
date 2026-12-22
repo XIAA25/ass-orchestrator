@@ -10,7 +10,9 @@ import io.soabase.recordbuilder.core.RecordBuilder;
  *     shades from it
  * @param secondaryColor the second colour as {@code #rrggbb}, for information accents (catch-ups, a player's
  *     place, links)
+ * @param currencyName what the arcade calls its currency, for example "XIAA-dollars"
  * @param logoImageId the logo's image, or null when there is none
  */
 @RecordBuilder
-public record Branding(String name, String primaryColor, String secondaryColor, Long logoImageId) {}
+public record Branding(
+        String name, String primaryColor, String secondaryColor, String currencyName, Long logoImageId) {}

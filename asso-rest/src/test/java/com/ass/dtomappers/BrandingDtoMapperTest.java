@@ -21,12 +21,14 @@ class BrandingDtoMapperTest {
                         .name("XIAA-play")
                         .primaryColor("#f97316")
                         .secondaryColor("#5b4bff")
+                        .currencyName("burgers")
                         .logoImageId(12L)
                         .build()))
                 .isEqualTo(BrandingDtoBuilder.builder()
                         .name("XIAA-play")
                         .primaryColor("#f97316")
                         .secondaryColor("#5b4bff")
+                        .currencyName("burgers")
                         .logoUrl("/api/images/12")
                         .build());
     }

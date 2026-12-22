@@ -1,5 +1,6 @@
 package com.ass.queue;
 
+import com.ass.domain.events.CyclesCompletedBuilder;
 import com.ass.domain.events.TurnOffered;
 import com.ass.domain.events.TurnOfferedBuilder;
 import com.ass.domain.queue.Activity;
@@ -247,7 +248,7 @@ public class QueueService {
         }
         Instant now = clock.instant();
         startCooldownIfNobodyWaits(userId, activityId, activityEntries, now);
-        playCoreRepository.saveAll(List.of(endPlay(entry, activity, PlayEndReason.DONE, now, runningSessionId())));
+        savePlays(List.of(endPlay(entry, activity, PlayEndReason.DONE, now, runningSessionId())));
         queueEntryCoreRepository.deleteAll(List.of(entry));
         offerFreeSeats();
         return view(activityId);
@@ -361,7 +362,7 @@ public class QueueService {
                         session.id()));
             }
         }
-        playCoreRepository.saveAll(plays);
+        savePlays(plays);
         queueEntryCoreRepository.deleteAll(entries);
         courtesyCooldownCoreRepository.deleteAll();
         queueStateCoreRepository.setPausedSince(null);
@@ -408,8 +409,7 @@ public class QueueService {
                 .findByActivityIdAndUserId(activityId, userId)
                 .orElseThrow(() -> new QueueActionNotAllowedException("That player is not in this queue"));
         if (entry.status() == QueueEntryStatus.PLAYING) {
-            playCoreRepository.saveAll(
-                    List.of(endPlay(entry, activity, PlayEndReason.KICKED, clock.instant(), runningSessionId())));
+            savePlays(List.of(endPlay(entry, activity, PlayEndReason.KICKED, clock.instant(), runningSessionId())));
         }
         queueEntryCoreRepository.deleteAll(List.of(entry));
         offerFreeSeats();
@@ -438,7 +438,7 @@ public class QueueService {
                         entry, activity, PlayEndReason.KICKED, now, pausedSince.orElse(now), runningSessionId()));
             }
         }
-        playCoreRepository.saveAll(plays);
+        savePlays(plays);
         queueEntryCoreRepository.deleteAll(entries);
         if (pausedSince.isEmpty()) {
             offerFreeSeats();
@@ -578,7 +578,7 @@ public class QueueService {
             startCooldownIfNobodyWaits(
                     userId, previous.activityId(), QueueRules.entriesOf(previous.activityId(), allEntries), now);
         }
-        playCoreRepository.saveAll(
+        savePlays(
                 List.of(endPlay(previous, previousActivity, PlayEndReason.SWITCHED_ACTIVITY, now, runningSessionId())));
         queueEntryCoreRepository.deleteAll(List.of(previous));
     }
@@ -603,7 +603,7 @@ public class QueueService {
                 plays.add(endPlay(entry, activity, PlayEndReason.ACTIVITY_SWITCHED_OFF, now, sessionId));
             }
         }
-        playCoreRepository.saveAll(plays);
+        savePlays(plays);
         queueEntryCoreRepository.deleteAll(entries);
     }
 
@@ -650,6 +650,20 @@ public class QueueService {
                                 Duration.between(now, offer.offerExpiresAt()).toSeconds())
                         .build());
             }
+        }
+    }
+
+    /** The only way a play is stored, so that no way of ending one forgets to announce its cycle. */
+    private void savePlays(List<Play> plays) {
+        playCoreRepository.saveAll(plays);
+        List<Long> userIds = plays.stream()
+                .filter(Play::counted)
+                .map(Play::userId)
+                .distinct()
+                .toList();
+        if (!userIds.isEmpty()) {
+            applicationEventPublisher.publishEvent(
+                    CyclesCompletedBuilder.builder().userIds(userIds).build());
         }
     }
 

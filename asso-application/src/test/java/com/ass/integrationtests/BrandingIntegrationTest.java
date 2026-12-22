@@ -39,6 +39,7 @@ class BrandingIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.name").value("Arcade Scheduling System"))
                 .andExpect(jsonPath("$.primaryColor").value("#2563eb"))
                 .andExpect(jsonPath("$.secondaryColor").value("#5b4bff"))
+                .andExpect(jsonPath("$.currencyName").value("coins"))
                 .andExpect(jsonPath("$.logoUrl").doesNotExist());
     }
 
@@ -53,7 +54,8 @@ class BrandingIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(get("/api/branding"))
                 .andExpect(jsonPath("$.name").value("XIAA-play"))
                 .andExpect(jsonPath("$.primaryColor").value("#f97316"))
-                .andExpect(jsonPath("$.secondaryColor").value("#0ea5e9"));
+                .andExpect(jsonPath("$.secondaryColor").value("#0ea5e9"))
+                .andExpect(jsonPath("$.currencyName").value("burgers"));
     }
 
     @Test
@@ -173,7 +175,7 @@ class BrandingIntegrationTest extends AbstractIntegrationTest {
 
     private static String brandingJson(String name, String primaryColor, String secondaryColor) {
         return String.format(
-                "{\"name\":\"%s\",\"primaryColor\":\"%s\",\"secondaryColor\":\"%s\"}",
+                "{\"name\":\"%s\",\"primaryColor\":\"%s\",\"secondaryColor\":\"%s\",\"currencyName\":\"burgers\"}",
                 name, primaryColor, secondaryColor);
     }
 }

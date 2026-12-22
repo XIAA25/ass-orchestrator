@@ -17,4 +17,7 @@ public record BrandingDto(
         @Schema(example = "#5b4bff", description = "The second colour, #rrggbb: information accents")
         String secondaryColor,
 
+        @Schema(example = "XIAA-dollars", description = "What the arcade calls its currency")
+        String currencyName,
+
         @Schema(example = "/api/images/12") String logoUrl) {}

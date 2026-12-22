@@ -18,6 +18,7 @@ class BrandingEntityMapperTest {
             .name("XIAA-play")
             .primaryColor("#f97316")
             .secondaryColor("#5b4bff")
+            .currencyName("burgers")
             .logoImageId(3L)
             .build();
 
@@ -30,6 +31,7 @@ class BrandingEntityMapperTest {
                 .name("XIAA-play")
                 .primaryColor("#f97316")
                 .secondaryColor("#5b4bff")
+                .currencyName("burgers")
                 .logoImageId(3L)
                 .build();
 

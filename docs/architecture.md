@@ -1,6 +1,6 @@
 # Backend Architecture — ass-orchestrator
 
-> Recorded: 2026-12-21 · Status: implemented so far: `asso-core`, `asso-repository`, `asso-security`, `asso-rest`, `asso-application`, `asso-queue` (activities, the fair queue, pause, courtesy cooldown, admin queue actions, sessions and the board read by the dashboard, behind `QueueFacade`), `asso-discord`, `asso-dinner` (the dinner poll and its restaurants, behind `DinnerFacade`), and `asso-achievements` (the rules the admin writes, behind `AchievementFacade`; nothing unlocks yet). Core services so far: users, branding (`BrandingService`, the `branding` table) and images (`ImageService`, the `image` table, ADR-004). The other feature modules are added with their step. Decisions: [ADR-002](./decisions/ADR-002-modular-orchestrator.md), [ADR-003](./decisions/ADR-003-postgresql.md), [ADR-004](./decisions/ADR-004-images-in-database.md), [ADR-005](./decisions/ADR-005-reference-conventions.md)
+> Recorded: 2026-12-21 · Status: implemented so far: `asso-core`, `asso-repository`, `asso-security`, `asso-rest`, `asso-application`, `asso-queue` (activities, the fair queue, pause, courtesy cooldown, admin queue actions, sessions and the board read by the dashboard, behind `QueueFacade`), `asso-discord`, `asso-dinner` (the dinner poll and its restaurants, behind `DinnerFacade`), and `asso-achievements` (the rules the admin writes, unlocking and paying them, and the player's own page, behind `AchievementFacade`). Core services so far: users, branding (`BrandingService`, the `branding` table), images (`ImageService`, the `image` table, ADR-004), the currency (`CurrencyService`, the `currency_transaction` table) and the meta-game switch (`MetaGameService`). The other feature modules are added with their step. Decisions: [ADR-002](./decisions/ADR-002-modular-orchestrator.md), [ADR-003](./decisions/ADR-003-postgresql.md), [ADR-004](./decisions/ADR-004-images-in-database.md), [ADR-005](./decisions/ADR-005-reference-conventions.md)
 
 Update this document **in the same change** whenever module boundaries, facades, ports, data
 ownership or dependency rules change. The same applies to the diagrams.
@@ -127,8 +127,13 @@ Rules:
   the board shows the turn anyway. Not published for a turn a player's own join got them.
 - **`DinnerVotingStarted`** and **`DinnerOrderingOpened`** (published by `DinnerService`; `asso-discord` tells the players
   who are around, then the ones who voted): the same phase and the same loss on failure as `TurnOffered`.
-- **The currency belongs to core** (decided 2026-12-22, not built yet): achievements and gacha both write to it, and
-  neither depends on the other ([achievements A-D8](../../docs/product/achievements.md#a-d8--the-currency)).
+- **`CyclesCompleted`** (published by `QueueService.savePlays`, the only way a play is stored, when at least one of the
+  plays counted; `asso-achievements` checks those players): `AFTER_COMMIT` and in the background, so a check never holds
+  the queue lock or breaks a "done". A failed check is logged and **made up for later**: it reads the recorded plays, so
+  the player's next cycle, or the next start, finds the same ones. Everyone is checked once at startup, for a check the
+  last shutdown cut off.
+- **The currency belongs to core**: achievements and gacha both write to it, and neither depends on the other. The
+  balance is the sum of `currency_transaction`, whose rows are only added ([achievements A-D8](../../docs/product/achievements.md#a-d8--the-currency)).
 
 ## Data ownership
 
@@ -166,8 +171,9 @@ only read to sort the board: seats are always offered in the order of the activi
 the restaurants and the dinner settings. A vote therefore never lands in a phase that is just ending, and a phase ends
 once. It never waits for the queues. `DinnerDeadlineScheduler` ends a phase whose stored deadline has passed.
 
-**Meta-game: one lock**, with its own key (`AchievementRuleCoreRepository.lockMetaGame()`), taken first by every change to
-the achievements. It never waits for the queues or the dinner.
+**Meta-game: one lock**, with its own key (`MetaGameCoreRepository.lockMetaGame()`), taken first by every change to
+the achievements, the currency and the meta-game switch. Two checks of the same player therefore never unlock or pay
+twice. It never waits for the queues or the dinner.
 
 **Last seen** (`app_user.last_seen_at`, a core column): the token filter notes each authenticated request through
 `UserService.recordSeen`, which writes at most once a minute. The dinner poll uses it to know who is around.

@@ -8,12 +8,17 @@
         <version>0.0.1-SNAPSHOT</version>
     </parent>
     <artifactId>asso-achievements</artifactId>
-    <description>Achievements feature: the rules the admin writes. Depends on asso-core only.</description>
+    <description>Achievements feature: the rules the admin writes, and unlocking and paying them. Depends on asso-core only.</description>
 
     <dependencies>
         <dependency>
             <groupId>com.ass</groupId>
             <artifactId>asso-core</artifactId>
+        </dependency>
+        <!-- ApplicationReadyEvent, to check everyone at startup -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot</artifactId>
         </dependency>
     </dependencies>
 </project>

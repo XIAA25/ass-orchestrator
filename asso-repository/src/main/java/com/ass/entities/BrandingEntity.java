@@ -28,6 +28,9 @@ public class BrandingEntity extends BaseEntity {
     @Column(name = "secondary_color", nullable = false, length = 7)
     private String secondaryColor;
 
+    @Column(name = "currency_name", nullable = false, length = 30)
+    private String currencyName;
+
     @Column(name = "logo_image_id")
     private Long logoImageId;
 }

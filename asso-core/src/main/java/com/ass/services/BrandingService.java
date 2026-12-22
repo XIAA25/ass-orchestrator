@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The installation's branding (name, main colour, logo), set by the admin. Every change locks the branding
+ * The installation's branding (name, colours, currency name, logo), set by the admin. Every change locks the branding
  * first, so two changes (and the logo they replace) run one after another and no replaced logo is left
  * behind.
  */
@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class BrandingService {
 
     static final int NAME_MAX_LENGTH = 40;
+    static final int CURRENCY_NAME_MAX_LENGTH = 30;
     // Logos stay in the installation's own database and network, so they can be generous.
     static final int LOGO_MAX_BYTES = 5 * 1024 * 1024;
     private static final Pattern COLOR_PATTERN = Pattern.compile("#[0-9a-fA-F]{6}");
@@ -33,20 +34,26 @@ public class BrandingService {
         return brandingCoreRepository.find();
     }
 
-    /** Replaces the name and both colours; the logo is kept. */
+    /** Replaces the name, both colours and the currency's name; the logo is kept. */
     @Transactional
-    public Branding update(String name, String primaryColor, String secondaryColor) {
+    public Branding update(String name, String primaryColor, String secondaryColor, String currencyName) {
         String trimmedName = name == null ? "" : name.trim();
         if (trimmedName.isEmpty() || trimmedName.length() > NAME_MAX_LENGTH) {
             throw new InvalidBrandingException("Name must be 1 to " + NAME_MAX_LENGTH + " characters long");
         }
         requireColor(primaryColor);
         requireColor(secondaryColor);
+        String trimmedCurrencyName = currencyName == null ? "" : currencyName.trim();
+        if (trimmedCurrencyName.isEmpty() || trimmedCurrencyName.length() > CURRENCY_NAME_MAX_LENGTH) {
+            throw new InvalidBrandingException(
+                    "The currency's name must be 1 to " + CURRENCY_NAME_MAX_LENGTH + " characters long");
+        }
         Branding current = brandingCoreRepository.findForUpdate();
         return brandingCoreRepository.save(BrandingBuilder.builder(current)
                 .name(trimmedName)
                 .primaryColor(primaryColor.toLowerCase(Locale.ROOT))
                 .secondaryColor(secondaryColor.toLowerCase(Locale.ROOT))
+                .currencyName(trimmedCurrencyName)
                 .build());
     }
 

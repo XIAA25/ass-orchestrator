@@ -1,6 +1,7 @@
 package com.ass.repositories;
 
 import com.ass.entities.PlayEntity;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -17,4 +18,9 @@ public interface PlayRepository extends JpaRepository<PlayEntity, Long> {
     @Query("select p.userId, p.activityId, count(p), sum(p.playedSeconds) from PlayEntity p"
             + " where p.sessionId = :sessionId and p.counted = true group by p.userId, p.activityId")
     List<Object[]> sumCountedPlaysOfSession(@Param("sessionId") long sessionId);
+
+    // The same columns, over all sessions.
+    @Query("select p.userId, p.activityId, count(p), sum(p.playedSeconds) from PlayEntity p"
+            + " where p.userId in :userIds and p.counted = true group by p.userId, p.activityId")
+    List<Object[]> sumCountedPlaysOfUsers(@Param("userIds") Collection<Long> userIds);
 }

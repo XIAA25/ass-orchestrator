@@ -23,7 +23,7 @@ public class BrandingController {
     // Public: the login page shows the branding before anyone is logged in.
     @GetMapping("/api/branding")
     @PreAuthorize("permitAll()")
-    @Operation(summary = "The arcade's name, main colour and logo URL")
+    @Operation(summary = "The arcade's name, colours, currency name and logo URL")
     public BrandingDto getBranding() {
         return brandingDtoMapper.toDto(brandingService.getBranding());
     }

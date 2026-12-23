@@ -21,6 +21,7 @@ public class AchievementUnlockEntityMapper {
 
     public AchievementUnlock toDomain(AchievementUnlockEntity achievementUnlockEntity) {
         return AchievementUnlockBuilder.builder()
+                .id(achievementUnlockEntity.getId())
                 .userId(achievementUnlockEntity.getUserId())
                 .levelId(achievementUnlockEntity.getLevelId())
                 .activityId(achievementUnlockEntity.getActivityId())

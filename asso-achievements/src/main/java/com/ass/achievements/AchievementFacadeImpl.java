@@ -8,6 +8,7 @@ import com.ass.domain.achievement.AchievementSettingsOverview;
 import com.ass.domain.achievement.LeaderboardEntry;
 import com.ass.domain.achievement.PlayerAchievements;
 import com.ass.domain.achievement.PlayerProfile;
+import com.ass.domain.achievement.UnseenUnlock;
 import com.ass.domain.user.User;
 import com.ass.facades.AchievementFacade;
 import java.util.Collection;
@@ -35,6 +36,9 @@ public class AchievementFacadeImpl implements AchievementFacade {
 
     @Autowired
     private LeaderboardService leaderboardService;
+
+    @Autowired
+    private UnlockNoticeService unlockNoticeService;
 
     @Override
     public List<AchievementRuleOverview> listRules() {
@@ -74,6 +78,16 @@ public class AchievementFacadeImpl implements AchievementFacade {
     @Override
     public PlayerAchievements getAchievements(long userId) {
         return achievementProgressService.getAchievements(userId);
+    }
+
+    @Override
+    public List<UnseenUnlock> listUnseenUnlocks(long userId) {
+        return unlockNoticeService.listUnseen(userId);
+    }
+
+    @Override
+    public void markUnlocksSeen(long userId, long lastUnlockId) {
+        unlockNoticeService.markSeen(userId, lastUnlockId);
     }
 
     @Override

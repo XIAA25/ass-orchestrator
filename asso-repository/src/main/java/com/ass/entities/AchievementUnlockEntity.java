@@ -10,7 +10,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-// Never updated. At most one row per user, level, activity and run, kept so by the application under the meta-game
+// Only seenAt ever changes. At most one row per user, level, activity and run, kept so by the application under the
+// meta-game
 // lock.
 @Entity
 @Table(name = "achievement_unlock")
@@ -38,4 +39,8 @@ public class AchievementUnlockEntity extends BaseEntity {
 
     @Column(name = "unlocked_at", nullable = false)
     private Instant unlockedAt;
+
+    // Null until the player closes the notice about it. Written by AchievementUnlockRepository.markSeen only.
+    @Column(name = "seen_at")
+    private Instant seenAt;
 }

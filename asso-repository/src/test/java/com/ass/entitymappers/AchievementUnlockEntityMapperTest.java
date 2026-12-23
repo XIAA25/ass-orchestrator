@@ -43,9 +43,11 @@ class AchievementUnlockEntityMapperTest {
     }
 
     @Test
-    void toDomainCopiesEveryField() {
-        assertThat(achievementUnlockEntityMapper.toDomain(ENTITY))
-                .usingRecursiveComparison()
-                .isEqualTo(UNLOCK);
+    void toDomainCopiesEveryFieldAndTheId() {
+        AchievementUnlockEntity stored = achievementUnlockEntityMapper.toEntity(UNLOCK);
+        stored.setId(9L);
+
+        assertThat(achievementUnlockEntityMapper.toDomain(stored))
+                .isEqualTo(AchievementUnlockBuilder.builder(UNLOCK).id(9L).build());
     }
 }

@@ -5,11 +5,13 @@ import com.ass.domain.gacha.GachaSettings;
 import com.ass.domain.gacha.GachaSettingsOverview;
 import com.ass.domain.gacha.Gift;
 import com.ass.domain.gacha.OwnedItem;
+import com.ass.domain.gacha.PlayerCollection;
 import com.ass.domain.gacha.PlayerGacha;
 import com.ass.domain.gacha.PullOutcome;
 import com.ass.domain.gacha.Rarity;
 import com.ass.domain.gacha.RarityOverview;
 import com.ass.domain.image.Image;
+import com.ass.domain.leaderboard.LeaderboardEntry;
 import com.ass.facades.GachaFacade;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +34,9 @@ public class GachaFacadeImpl implements GachaFacade {
 
     @Autowired
     private GiftService giftService;
+
+    @Autowired
+    private CollectionService collectionService;
 
     @Override
     public List<RarityOverview> listRarities() {
@@ -131,5 +136,15 @@ public class GachaFacadeImpl implements GachaFacade {
     @Override
     public void markGiftsSeen(long userId, long lastGiftId) {
         giftService.markSeen(userId, lastGiftId);
+    }
+
+    @Override
+    public List<LeaderboardEntry> getLeaderboard(long viewerId) {
+        return collectionService.getLeaderboard(viewerId);
+    }
+
+    @Override
+    public PlayerCollection getCollection(long viewerId, long playerId) {
+        return collectionService.getCollection(viewerId, playerId);
     }
 }

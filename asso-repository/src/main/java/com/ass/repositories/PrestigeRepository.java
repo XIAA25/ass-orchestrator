@@ -12,7 +12,7 @@ public interface PrestigeRepository extends JpaRepository<PrestigeEntity, Long> 
     @Query("select p from PrestigeEntity p where p.userId in :userIds order by p.id")
     List<PrestigeEntity> findAllByUserIds(@Param("userIds") Collection<Long> userIds);
 
-    // One row per player: user id, number of prestiges.
-    @Query("select p.userId, count(p) from PrestigeEntity p group by p.userId")
-    List<Object[]> countPerPlayer();
+    @Query("select x.userId as userId, count(x) as score, max(x.prestigedAt) as reachedAt from PrestigeEntity x"
+            + " group by x.userId")
+    List<LeaderboardScoreRow> findScores();
 }

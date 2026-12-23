@@ -1,10 +1,10 @@
 package com.ass.genericrepositories;
 
 import com.ass.domain.achievement.AchievementUnlock;
+import com.ass.domain.leaderboard.LeaderboardScore;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 public interface AchievementUnlockCoreRepository {
@@ -14,8 +14,8 @@ public interface AchievementUnlockCoreRepository {
     /** The levels at least one player has. */
     Set<Long> findUnlockedLevelIds();
 
-    /** Each player's number of permanent achievements, by user id; players without any are left out. */
-    Map<Long, Integer> countPermanentPerPlayer();
+    /** Each player's number of permanent achievements; players without any are left out. */
+    List<LeaderboardScore> findPermanentScores();
 
     /** What the player has not seen yet, newest first. */
     List<AchievementUnlock> findUnseen(long userId);

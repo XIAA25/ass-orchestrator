@@ -73,10 +73,24 @@ public class AchievementController {
 
     @GetMapping("/api/achievements/leaderboard")
     @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
-    @Operation(summary = "Players by permanent achievements, then prestiges. 409 without the meta-game")
-    public List<LeaderboardEntryDto> getLeaderboard() {
+    @Operation(
+            summary = "Players by permanent achievements, equal ones by who got there first. 409 without the meta-game")
+    public List<LeaderboardEntryDto> getAchievementLeaderboard() {
         return achievementFacade
-                .getLeaderboard(currentUserContextHolder.getCurrentUser().id())
+                .getAchievementLeaderboard(
+                        currentUserContextHolder.getCurrentUser().id())
+                .stream()
+                .map(leaderboardDtoMapper::toDto)
+                .toList();
+    }
+
+    @GetMapping("/api/achievements/prestige-leaderboard")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
+    @Operation(summary = "Players by prestiges, equal ones by who got there first. 409 without the meta-game")
+    public List<LeaderboardEntryDto> getPrestigeLeaderboard() {
+        return achievementFacade
+                .getPrestigeLeaderboard(
+                        currentUserContextHolder.getCurrentUser().id())
                 .stream()
                 .map(leaderboardDtoMapper::toDto)
                 .toList();

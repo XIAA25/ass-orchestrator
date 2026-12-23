@@ -5,9 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.ass.domain.achievement.AchievementLevelProgressBuilder;
 import com.ass.domain.achievement.AchievementScope;
 import com.ass.domain.achievement.AchievementStatistic;
-import com.ass.domain.achievement.LeaderboardEntryBuilder;
 import com.ass.domain.achievement.PlayerProfileBuilder;
 import com.ass.domain.achievement.UnlockedAchievementBuilder;
+import com.ass.domain.leaderboard.LeaderboardEntryBuilder;
 import com.ass.dto.AchievementLevelProgressDtoBuilder;
 import com.ass.dto.LeaderboardEntryDtoBuilder;
 import com.ass.dto.PlayerProfileDtoBuilder;
@@ -33,16 +33,14 @@ class LeaderboardDtoMapperTest {
                         .rank(1)
                         .userId(5)
                         .username("alice")
-                        .permanentAchievements(3)
-                        .timesPrestiged(2)
+                        .score(3)
                         .build()))
                 .usingRecursiveComparison()
                 .isEqualTo(LeaderboardEntryDtoBuilder.builder()
                         .rank(1)
                         .userId(5)
                         .username("alice")
-                        .permanentAchievements(3)
-                        .timesPrestiged(2)
+                        .score(3)
                         .build());
     }
 

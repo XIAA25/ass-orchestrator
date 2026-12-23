@@ -1,12 +1,11 @@
 package com.ass.repositories;
 
 import com.ass.domain.achievement.Prestige;
+import com.ass.domain.leaderboard.LeaderboardScore;
 import com.ass.entitymappers.PrestigeEntityMapper;
 import com.ass.genericrepositories.PrestigeCoreRepository;
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
@@ -27,9 +26,10 @@ public class PrestigeRepositoryImpl implements PrestigeCoreRepository {
     }
 
     @Override
-    public Map<Long, Integer> countPerPlayer() {
-        return prestigeRepository.countPerPlayer().stream()
-                .collect(Collectors.toMap(row -> (Long) row[0], row -> ((Long) row[1]).intValue()));
+    public List<LeaderboardScore> findScores() {
+        return prestigeRepository.findScores().stream()
+                .map(LeaderboardScoreRow::toDomain)
+                .toList();
     }
 
     @Override

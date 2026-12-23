@@ -6,13 +6,17 @@ import com.ass.domain.image.Image;
 import com.ass.dto.GiftDto;
 import com.ass.dto.ItemNameCheckDto;
 import com.ass.dto.ItemNameCheckDtoBuilder;
+import com.ass.dto.LeaderboardEntryDto;
 import com.ass.dto.MarkGiftsSeenRequestDto;
 import com.ass.dto.OwnedItemDto;
+import com.ass.dto.PlayerCollectionDto;
 import com.ass.dto.PlayerGachaDto;
 import com.ass.dto.PullOutcomeDto;
 import com.ass.dto.PullRequestDto;
 import com.ass.dtomappers.GiftDtoMapper;
+import com.ass.dtomappers.LeaderboardDtoMapper;
 import com.ass.dtomappers.OwnedItemDtoMapper;
+import com.ass.dtomappers.PlayerCollectionDtoMapper;
 import com.ass.dtomappers.PlayerGachaDtoMapper;
 import com.ass.dtomappers.PullOutcomeDtoMapper;
 import com.ass.facades.GachaFacade;
@@ -61,6 +65,12 @@ public class GachaController {
 
     @Autowired
     private GiftDtoMapper giftDtoMapper;
+
+    @Autowired
+    private LeaderboardDtoMapper leaderboardDtoMapper;
+
+    @Autowired
+    private PlayerCollectionDtoMapper playerCollectionDtoMapper;
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
@@ -120,6 +130,22 @@ public class GachaController {
         return ItemNameCheckDtoBuilder.builder()
                 .taken(gachaFacade.isItemNameTaken(currentUserId(), name))
                 .build();
+    }
+
+    @GetMapping("/leaderboard")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
+    @Operation(summary = "Players by how many items they have, equal ones by who got there first")
+    public List<LeaderboardEntryDto> getItemLeaderboard() {
+        return gachaFacade.getLeaderboard(currentUserId()).stream()
+                .map(leaderboardDtoMapper::toDto)
+                .toList();
+    }
+
+    @GetMapping("/players/{userId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
+    @Operation(summary = "The collection of a player; items the caller does not have are only counted")
+    public PlayerCollectionDto getCollection(@PathVariable long userId) {
+        return playerCollectionDtoMapper.toDto(gachaFacade.getCollection(currentUserId(), userId));
     }
 
     @GetMapping("/gifts/unseen")

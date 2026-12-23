@@ -2,6 +2,7 @@ package com.ass.repositories;
 
 import com.ass.domain.gacha.OwnedItem;
 import com.ass.domain.gacha.OwnedItemBuilder;
+import com.ass.domain.leaderboard.LeaderboardScore;
 import com.ass.entities.OwnedItemEntity;
 import com.ass.entitymappers.GachaItemEntityMapper;
 import com.ass.genericrepositories.OwnedItemCoreRepository;
@@ -34,6 +35,13 @@ public class OwnedItemRepositoryImpl implements OwnedItemCoreRepository {
     @Override
     public Set<Long> findItemIdsByUserId(long userId) {
         return ownedItemRepository.findItemIdsByUserId(userId);
+    }
+
+    @Override
+    public List<LeaderboardScore> findScores() {
+        return ownedItemRepository.findScores().stream()
+                .map(LeaderboardScoreRow::toDomain)
+                .toList();
     }
 
     @Override

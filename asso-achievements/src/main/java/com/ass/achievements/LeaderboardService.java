@@ -4,22 +4,19 @@ import com.ass.domain.achievement.AchievementLevel;
 import com.ass.domain.achievement.AchievementLevelProgress;
 import com.ass.domain.achievement.AchievementRule;
 import com.ass.domain.achievement.AchievementUnlock;
-import com.ass.domain.achievement.LeaderboardEntry;
-import com.ass.domain.achievement.LeaderboardEntryBuilder;
 import com.ass.domain.achievement.PlayerProfile;
 import com.ass.domain.achievement.PlayerProfileBuilder;
 import com.ass.domain.achievement.UnlockedAchievement;
 import com.ass.domain.achievement.UnlockedAchievementBuilder;
+import com.ass.domain.leaderboard.LeaderboardEntry;
 import com.ass.domain.queue.Activity;
 import com.ass.domain.user.User;
-import com.ass.exceptions.UserNotFoundException;
 import com.ass.facades.QueueFacade;
 import com.ass.genericrepositories.AchievementRuleCoreRepository;
 import com.ass.genericrepositories.AchievementUnlockCoreRepository;
 import com.ass.genericrepositories.PrestigeCoreRepository;
-import com.ass.services.UserService;
+import com.ass.services.LeaderboardRanker;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -47,37 +44,25 @@ public class LeaderboardService {
     private QueueFacade queueFacade;
 
     @Autowired
-    private UserService userService;
+    private LeaderboardRanker leaderboardRanker;
+
+    /** By permanent achievements only: the others start over after a prestige. */
+    @Transactional(readOnly = true)
+    public List<LeaderboardEntry> getAchievementLeaderboard(long viewerId) {
+        playerStandingService.requireParticipant(viewerId);
+        return leaderboardRanker.rank(achievementUnlockCoreRepository.findPermanentScores());
+    }
 
     @Transactional(readOnly = true)
-    public List<LeaderboardEntry> getLeaderboard(long viewerId) {
+    public List<LeaderboardEntry> getPrestigeLeaderboard(long viewerId) {
         playerStandingService.requireParticipant(viewerId);
-        Map<Long, Integer> permanentAchievements = achievementUnlockCoreRepository.countPermanentPerPlayer();
-        Map<Long, Integer> prestiges = prestigeCoreRepository.countPerPlayer();
-        // Users come sorted by name, and sorting keeps that order between equal ones.
-        List<LeaderboardEntry> sorted = userService.listUsers().stream()
-                .filter(LeaderboardService::isVisible)
-                .map(user -> LeaderboardEntryBuilder.builder()
-                        .userId(user.id())
-                        .username(user.username())
-                        .permanentAchievements(permanentAchievements.getOrDefault(user.id(), 0))
-                        .timesPrestiged(prestiges.getOrDefault(user.id(), 0))
-                        .build())
-                .filter(entry -> entry.permanentAchievements() > 0 || entry.timesPrestiged() > 0)
-                .sorted(Comparator.comparingInt(LeaderboardEntry::permanentAchievements)
-                        .thenComparingInt(LeaderboardEntry::timesPrestiged)
-                        .reversed())
-                .toList();
-        return ranked(sorted);
+        return leaderboardRanker.rank(prestigeCoreRepository.findScores());
     }
 
     @Transactional(readOnly = true)
     public PlayerProfile getPlayer(long viewerId, long playerId) {
         playerStandingService.requireParticipant(viewerId);
-        User player = userService
-                .findById(playerId)
-                .filter(LeaderboardService::isVisible)
-                .orElseThrow(() -> new UserNotFoundException(playerId));
+        User player = leaderboardRanker.requireVisiblePlayer(playerId);
         Map<Long, PlayerStanding> standings = playerStandingService.findStandings(List.of(viewerId, playerId));
         PlayerStanding viewerStanding = standings.get(viewerId);
         PlayerStanding playerStanding = standings.get(playerId);
@@ -113,24 +98,6 @@ public class LeaderboardService {
                 .achievements(achievements)
                 .hiddenSecrets(hiddenSecrets)
                 .build();
-    }
-
-    private static boolean isVisible(User user) {
-        return user.metaGameOptIn() && !user.isBanned();
-    }
-
-    private static List<LeaderboardEntry> ranked(List<LeaderboardEntry> sorted) {
-        List<LeaderboardEntry> ranked = new ArrayList<>();
-        for (LeaderboardEntry entry : sorted) {
-            LeaderboardEntry previous = ranked.isEmpty() ? null : ranked.getLast();
-            boolean shared = previous != null
-                    && previous.permanentAchievements() == entry.permanentAchievements()
-                    && previous.timesPrestiged() == entry.timesPrestiged();
-            ranked.add(LeaderboardEntryBuilder.builder(entry)
-                    .rank(shared ? previous.rank() : ranked.size() + 1)
-                    .build());
-        }
-        return ranked;
     }
 
     private static UnlockedAchievement unlockedAchievement(

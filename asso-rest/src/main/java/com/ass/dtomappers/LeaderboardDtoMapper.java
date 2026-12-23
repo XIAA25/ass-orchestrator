@@ -1,8 +1,8 @@
 package com.ass.dtomappers;
 
-import com.ass.domain.achievement.LeaderboardEntry;
 import com.ass.domain.achievement.PlayerProfile;
 import com.ass.domain.achievement.UnlockedAchievement;
+import com.ass.domain.leaderboard.LeaderboardEntry;
 import com.ass.dto.LeaderboardEntryDto;
 import com.ass.dto.LeaderboardEntryDtoBuilder;
 import com.ass.dto.PlayerProfileDto;
@@ -20,8 +20,7 @@ public class LeaderboardDtoMapper {
                 .rank(leaderboardEntry.rank())
                 .userId(leaderboardEntry.userId())
                 .username(leaderboardEntry.username())
-                .permanentAchievements(leaderboardEntry.permanentAchievements())
-                .timesPrestiged(leaderboardEntry.timesPrestiged())
+                .score(leaderboardEntry.score())
                 .build();
     }
 

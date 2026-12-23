@@ -13,6 +13,7 @@ import com.ass.facades.QueueFacade;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +26,7 @@ import org.springframework.test.web.servlet.ResultActions;
 class LeaderboardIntegrationTest extends AbstractIntegrationTest {
 
     private static final String LEADERBOARD = "/api/achievements/leaderboard";
+    private static final String PRESTIGE_LEADERBOARD = "/api/achievements/prestige-leaderboard";
     private static final String ONE_THREE = "[{\"threshold\":1,\"reward\":100},{\"threshold\":3,\"reward\":300}]";
 
     @Autowired
@@ -46,7 +48,7 @@ class LeaderboardIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void itSortsByPermanentAchievementsThenPrestigesAndEqualPlayersShareARank() throws Exception {
+    void theFirstCountsPermanentAchievementsAndTheSecondPrestiges() throws Exception {
         Player carol = player("carol");
         Player dave = player("dave");
         player("nothing-yet");
@@ -57,16 +59,25 @@ class LeaderboardIntegrationTest extends AbstractIntegrationTest {
         createRule("Regular", false, false, ONE_THREE);
         createRule("Again", true, false, ONE_THREE);
         prestigeThreshold(1);
-        mockMvc.perform(post("/api/achievements/prestige").cookie(dave.cookie()))
-                .andExpect(status().isOk());
+        for (Player player : List.of(dave, bob)) {
+            mutableClock.advance(Duration.ofSeconds(1));
+            mockMvc.perform(post("/api/achievements/prestige").cookie(player.cookie()))
+                    .andExpect(status().isOk());
+        }
 
-        // Repeatable achievements are not counted: carol has two permanent ones, not four.
+        // Repeatable achievements are not counted: carol has two permanent ones, not four. The others got theirs at the
+        // same moment, when the achievement was added.
         mockMvc.perform(get(LEADERBOARD).cookie(alice.cookie()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].username", contains("carol", "dave", "alice", "bob")))
-                .andExpect(jsonPath("$[*].permanentAchievements", contains(2, 1, 1, 1)))
-                .andExpect(jsonPath("$[*].timesPrestiged", contains(0, 1, 0, 0)))
-                .andExpect(jsonPath("$[*].rank", contains(1, 2, 3, 3)));
+                .andExpect(jsonPath("$[*].username", contains("carol", "alice", "bob", "dave")))
+                .andExpect(jsonPath("$[*].score", contains(2, 1, 1, 1)))
+                .andExpect(jsonPath("$[*].rank", contains(1, 2, 2, 2)));
+        // Dave was first.
+        mockMvc.perform(get(PRESTIGE_LEADERBOARD).cookie(alice.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].username", contains("dave", "bob")))
+                .andExpect(jsonPath("$[*].score", contains(1, 1)))
+                .andExpect(jsonPath("$[*].rank", contains(1, 2)));
     }
 
     @Test
@@ -91,6 +102,7 @@ class LeaderboardIntegrationTest extends AbstractIntegrationTest {
         switchMetaGameOff(alice);
 
         mockMvc.perform(get(LEADERBOARD).cookie(alice.cookie())).andExpect(status().isConflict());
+        mockMvc.perform(get(PRESTIGE_LEADERBOARD).cookie(alice.cookie())).andExpect(status().isConflict());
         profile(alice, bob.id()).andExpect(status().isConflict());
         mockMvc.perform(get(LEADERBOARD)).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/achievements/players/" + bob.id())).andExpect(status().isUnauthorized());

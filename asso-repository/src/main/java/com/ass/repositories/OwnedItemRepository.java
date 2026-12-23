@@ -26,6 +26,10 @@ public interface OwnedItemRepository extends JpaRepository<OwnedItemEntity, Long
     @Query("select o.itemId from OwnedItemEntity o where o.userId = :userId")
     Set<Long> findItemIdsByUserId(@Param("userId") long userId);
 
+    @Query("select x.userId as userId, count(x) as score, max(x.unlockedAt) as reachedAt from OwnedItemEntity x"
+            + " group by x.userId")
+    List<LeaderboardScoreRow> findScores();
+
     @Query("select distinct o.itemId from OwnedItemEntity o")
     Set<Long> findDiscoveredItemIds();
 

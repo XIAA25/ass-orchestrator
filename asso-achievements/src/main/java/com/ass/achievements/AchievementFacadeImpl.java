@@ -5,10 +5,10 @@ import com.ass.domain.achievement.AchievementRule;
 import com.ass.domain.achievement.AchievementRuleOverview;
 import com.ass.domain.achievement.AchievementSettings;
 import com.ass.domain.achievement.AchievementSettingsOverview;
-import com.ass.domain.achievement.LeaderboardEntry;
 import com.ass.domain.achievement.PlayerAchievements;
 import com.ass.domain.achievement.PlayerProfile;
 import com.ass.domain.achievement.UnseenUnlock;
+import com.ass.domain.leaderboard.LeaderboardEntry;
 import com.ass.domain.user.User;
 import com.ass.facades.AchievementFacade;
 import java.util.Collection;
@@ -91,8 +91,13 @@ public class AchievementFacadeImpl implements AchievementFacade {
     }
 
     @Override
-    public List<LeaderboardEntry> getLeaderboard(long viewerId) {
-        return leaderboardService.getLeaderboard(viewerId);
+    public List<LeaderboardEntry> getAchievementLeaderboard(long viewerId) {
+        return leaderboardService.getAchievementLeaderboard(viewerId);
+    }
+
+    @Override
+    public List<LeaderboardEntry> getPrestigeLeaderboard(long viewerId) {
+        return leaderboardService.getPrestigeLeaderboard(viewerId);
     }
 
     @Override

@@ -5,11 +5,13 @@ import com.ass.domain.gacha.GachaSettings;
 import com.ass.domain.gacha.GachaSettingsOverview;
 import com.ass.domain.gacha.Gift;
 import com.ass.domain.gacha.OwnedItem;
+import com.ass.domain.gacha.PlayerCollection;
 import com.ass.domain.gacha.PlayerGacha;
 import com.ass.domain.gacha.PullOutcome;
 import com.ass.domain.gacha.Rarity;
 import com.ass.domain.gacha.RarityOverview;
 import com.ass.domain.image.Image;
+import com.ass.domain.leaderboard.LeaderboardEntry;
 import java.util.List;
 
 /** The gacha (gacha spec). */
@@ -84,6 +86,15 @@ public interface GachaFacade {
 
     /** The player's collection, the latest first. */
     List<OwnedItem> listOwnedItems(long userId);
+
+    /** Everyone with an item, the most first, and equal numbers by who got there first. */
+    List<LeaderboardEntry> getLeaderboard(long viewerId);
+
+    /**
+     * What a player has, as the viewer may see it: items the viewer doesn't have are only counted. Throws
+     * {@link com.ass.exceptions.UserNotFoundException} for a player who can't be on the leaderboard.
+     */
+    PlayerCollection getCollection(long viewerId, long playerId);
 
     /** Throws {@link com.ass.exceptions.GachaItemNotFoundException} for an item the player doesn't have. */
     Image getOwnedItemImage(long userId, long itemId);

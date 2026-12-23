@@ -1,14 +1,13 @@
 package com.ass.repositories;
 
 import com.ass.domain.achievement.AchievementUnlock;
+import com.ass.domain.leaderboard.LeaderboardScore;
 import com.ass.entitymappers.AchievementUnlockEntityMapper;
 import com.ass.genericrepositories.AchievementUnlockCoreRepository;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
@@ -34,9 +33,10 @@ public class AchievementUnlockRepositoryImpl implements AchievementUnlockCoreRep
     }
 
     @Override
-    public Map<Long, Integer> countPermanentPerPlayer() {
-        return achievementUnlockRepository.countPermanentPerPlayer().stream()
-                .collect(Collectors.toMap(row -> (Long) row[0], row -> ((Long) row[1]).intValue()));
+    public List<LeaderboardScore> findPermanentScores() {
+        return achievementUnlockRepository.findPermanentScores().stream()
+                .map(LeaderboardScoreRow::toDomain)
+                .toList();
     }
 
     @Override

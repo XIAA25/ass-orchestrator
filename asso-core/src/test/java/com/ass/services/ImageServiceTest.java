@@ -68,9 +68,9 @@ class ImageServiceTest {
         assertThatThrownBy(() -> imageService.create(new byte[0], 1024))
                 .isInstanceOf(InvalidImageException.class)
                 .hasMessage("The file is empty");
-        assertThatThrownBy(() -> imageService.create(new byte[2049], 2048))
+        assertThatThrownBy(() -> imageService.create(new byte[2 * 1024 * 1024 + 1], 2 * 1024 * 1024))
                 .isInstanceOf(ImageTooLargeException.class)
-                .hasMessage("The image must be at most 2 KB");
+                .hasMessage("The image must be at most 2 MB");
         verify(imageCoreRepository, never()).create(any());
     }
 

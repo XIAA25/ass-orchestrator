@@ -11,6 +11,7 @@ import com.ass.genericrepositories.GachaItemCoreRepository;
 import com.ass.genericrepositories.MetaGameCoreRepository;
 import com.ass.genericrepositories.RarityCoreRepository;
 import com.ass.services.ImageService;
+import com.ass.services.ImageShrinker;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -22,7 +23,11 @@ public class GachaItemService {
 
     static final int NAME_MAX_LENGTH = 60;
     static final int DESCRIPTION_MAX_LENGTH = 500;
-    static final int IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+    /** Of the upload: what is stored is much smaller. */
+    static final int IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+
+    /** Sharp on every screen: items are shown much smaller than this. */
+    static final int IMAGE_MAX_SIDE = 800;
 
     @Autowired
     private MetaGameCoreRepository metaGameCoreRepository;
@@ -36,6 +41,9 @@ public class GachaItemService {
     @Autowired
     private ImageService imageService;
 
+    @Autowired
+    private ImageShrinker imageShrinker;
+
     @Transactional(readOnly = true)
     public List<GachaItem> listItems(long rarityId) {
         requireRarity(rarityId);
@@ -44,24 +52,26 @@ public class GachaItemService {
 
     @Transactional
     public GachaItem createItem(GachaItem gachaItem, byte[] image) {
+        byte[] smallImage = shrink(image);
         metaGameCoreRepository.lockMetaGame();
         GachaItem valid = validate(gachaItem);
         return gachaItemCoreRepository.save(GachaItemBuilder.builder(valid)
-                .imageId(imageService.create(image, IMAGE_MAX_BYTES))
+                .imageId(imageService.create(smallImage, IMAGE_MAX_BYTES))
                 .build());
     }
 
     @Transactional
     public GachaItem updateItem(GachaItem gachaItem, byte[] image) {
+        byte[] smallImage = image == null ? null : shrink(image);
         metaGameCoreRepository.lockMetaGame();
         GachaItem current = requireItem(gachaItem.id());
         GachaItem valid = validate(gachaItem);
-        if (image == null) {
+        if (smallImage == null) {
             return gachaItemCoreRepository.save(
                     GachaItemBuilder.builder(valid).imageId(current.imageId()).build());
         }
         GachaItem updated = gachaItemCoreRepository.save(GachaItemBuilder.builder(valid)
-                .imageId(imageService.create(image, IMAGE_MAX_BYTES))
+                .imageId(imageService.create(smallImage, IMAGE_MAX_BYTES))
                 .build());
         imageService.delete(current.imageId());
         return updated;
@@ -78,6 +88,11 @@ public class GachaItemService {
     @Transactional(readOnly = true)
     public Image getItemImage(long id) {
         return imageService.getImage(requireItem(id).imageId());
+    }
+
+    /** Before the lock: it can take a second, and every cycle that ends waits for that lock. */
+    private byte[] shrink(byte[] image) {
+        return imageShrinker.shrink(image, IMAGE_MAX_BYTES, IMAGE_MAX_SIDE);
     }
 
     /** Returns it as it is stored: name and description trimmed. */

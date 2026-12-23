@@ -127,7 +127,7 @@ class BrandingIntegrationTest extends AbstractIntegrationTest {
         System.arraycopy(PNG, 0, tooLarge, 0, PNG.length);
         uploadLogo(tooLarge, admin)
                 .andExpect(status().isPayloadTooLarge())
-                .andExpect(jsonPath("$.detail").value("The image must be at most 5120 KB"));
+                .andExpect(jsonPath("$.detail").value("The image must be at most 5 MB"));
         assertThat(imageCount()).isZero();
     }
 

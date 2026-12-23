@@ -35,6 +35,7 @@
     <properties>
         <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <twelvemonkeys-imageio.version>3.15.3</twelvemonkeys-imageio.version>
         <record-builder.version>52</record-builder.version>
         <nimbus-jose-jwt.version>10.9.1</nimbus-jose-jwt.version>
         <springdoc.version>3.1.1</springdoc.version>
@@ -44,6 +45,16 @@
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>com.twelvemonkeys.imageio</groupId>
+                <artifactId>imageio-webp</artifactId>
+                <version>${twelvemonkeys-imageio.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.twelvemonkeys.imageio</groupId>
+                <artifactId>imageio-jpeg</artifactId>
+                <version>${twelvemonkeys-imageio.version}</version>
+            </dependency>
             <dependency>
                 <groupId>com.ass</groupId>
                 <artifactId>asso-core</artifactId>

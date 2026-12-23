@@ -86,8 +86,9 @@ public class AdminGachaController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(
-            summary = "Add an item. The image is a PNG, JPEG or WebP of at most 5 MB",
-            description = "409 when an item has that name already, in any rarity and ignoring capitals.")
+            summary = "Add an item. The image is a PNG, JPEG or WebP of at most 10 MB",
+            description =
+                    "The image is stored with sides of at most 800 pixels. 409 when an item has that name already, in any rarity and ignoring capitals.")
     public AdminItemDto createItem(
             @RequestParam String name,
             @RequestParam String description,

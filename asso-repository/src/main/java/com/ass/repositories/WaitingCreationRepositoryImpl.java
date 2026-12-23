@@ -6,6 +6,7 @@ import com.ass.repositories.WaitingCreationRepository.RarityCount;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
@@ -34,6 +35,14 @@ public class WaitingCreationRepositoryImpl implements WaitingCreationCoreReposit
                         .rarityId(rarityId)
                         .build())
                 .toList());
+    }
+
+    @Override
+    public boolean removeOne(long userId, long rarityId) {
+        Optional<WaitingCreationEntity> waitingCreationEntity =
+                waitingCreationRepository.findFirstByUserIdAndRarityIdOrderById(userId, rarityId);
+        waitingCreationEntity.ifPresent(waitingCreationRepository::delete);
+        return waitingCreationEntity.isPresent();
     }
 
     @Override

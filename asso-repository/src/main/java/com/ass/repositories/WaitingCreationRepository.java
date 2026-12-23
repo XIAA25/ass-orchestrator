@@ -3,6 +3,7 @@ package com.ass.repositories;
 import com.ass.entities.WaitingCreationEntity;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -22,6 +23,8 @@ public interface WaitingCreationRepository extends JpaRepository<WaitingCreation
 
     @Query("select c.rarityId as rarityId, count(c) as creations from WaitingCreationEntity c group by c.rarityId")
     List<RarityCount> countAllByRarity();
+
+    Optional<WaitingCreationEntity> findFirstByUserIdAndRarityIdOrderById(long userId, long rarityId);
 
     @Modifying
     @Query("delete from WaitingCreationEntity c where c.rarityId in :rarityIds")

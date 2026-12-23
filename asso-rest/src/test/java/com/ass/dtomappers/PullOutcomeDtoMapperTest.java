@@ -35,6 +35,7 @@ class PullOutcomeDtoMapperTest {
             .description("Pink")
             .rarityId(3)
             .imageId(12L)
+            .authorName("alice")
             .build();
 
     private static final PlayerGacha GACHA = PlayerGachaBuilder.builder()
@@ -108,6 +109,7 @@ class PullOutcomeDtoMapperTest {
                                                 .name("Kirby")
                                                 .description("Pink")
                                                 .imageUrl("/api/gacha/items/7/image?version=12")
+                                                .author("alice")
                                                 .build())
                                         .coins(40)
                                         .build(),

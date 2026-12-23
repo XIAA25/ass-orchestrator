@@ -28,10 +28,13 @@ public interface GachaFacade {
     /** Sorted by name. */
     List<GachaItem> listItems(long rarityId);
 
-    /** Throws {@link com.ass.exceptions.GachaItemNameAlreadyTakenException} for a name in use, in any rarity. */
+    /**
+     * Added by the admin, so without an author. Throws
+     * {@link com.ass.exceptions.GachaItemNameAlreadyTakenException} for a name in use, in any rarity.
+     */
     GachaItem createItem(GachaItem gachaItem, byte[] image);
 
-    /** Replaces the name, the description and the rarity, and the image unless {@code image} is null. */
+    /** Replaces the name, the description and the rarity, and the image unless {@code image} is null. The author stays. */
     GachaItem updateItem(GachaItem gachaItem, byte[] image);
 
     /** Also takes it out of every collection. */
@@ -51,6 +54,15 @@ public interface GachaFacade {
      * the coins, {@link com.ass.exceptions.TooManyCreationsWaitingException} with a full bank.
      */
     PullOutcome pull(long userId, int count);
+
+    /**
+     * Uses one of the player's waiting creations of the item's rarity: they become its author and own it at once. Throws
+     * {@link com.ass.exceptions.NoCreationWaitingException} without one.
+     */
+    PlayerGacha useCreation(long userId, GachaItem gachaItem, byte[] image);
+
+    /** Whether an item in any rarity has this name, ignoring capitals and spaces around it. */
+    boolean isItemNameTaken(long userId, String name);
 
     /** The player's collection, the latest first. */
     List<OwnedItem> listOwnedItems(long userId);

@@ -93,4 +93,14 @@ public class GachaFacadeImpl implements GachaFacade {
     public Image getOwnedItemImage(long userId, long itemId) {
         return pullService.getOwnedItemImage(userId, itemId);
     }
+
+    @Override
+    public PlayerGacha useCreation(long userId, GachaItem gachaItem, byte[] image) {
+        return pullService.useCreation(userId, gachaItem, image);
+    }
+
+    @Override
+    public boolean isItemNameTaken(long userId, String name) {
+        return pullService.isItemNameTaken(userId, name);
+    }
 }

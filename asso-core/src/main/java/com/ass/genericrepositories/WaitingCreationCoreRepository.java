@@ -16,5 +16,8 @@ public interface WaitingCreationCoreRepository {
     /** One for each rarity id in the list, which can hold the same one more than once. */
     void add(long userId, List<Long> rarityIds);
 
+    /** Takes one out of the player's bank; false when there is none of this rarity. */
+    boolean removeOne(long userId, long rarityId);
+
     void deleteByRarityIds(Collection<Long> rarityIds);
 }

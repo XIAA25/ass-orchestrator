@@ -69,7 +69,9 @@ public class GachaItemService {
         byte[] smallImage = image == null ? null : shrink(image);
         metaGameCoreRepository.lockMetaGame();
         GachaItem current = requireItem(gachaItem.id());
-        GachaItem valid = validate(gachaItem);
+        GachaItem valid = GachaItemBuilder.builder(validate(gachaItem))
+                .authorId(current.authorId())
+                .build();
         if (smallImage == null) {
             return gachaItemCoreRepository.save(
                     GachaItemBuilder.builder(valid).imageId(current.imageId()).build());
@@ -88,6 +90,11 @@ public class GachaItemService {
         ownedItemCoreRepository.deleteByItemId(id);
         gachaItemCoreRepository.deleteById(id);
         imageService.delete(gachaItem.imageId());
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isNameTaken(String name) {
+        return gachaItemCoreRepository.findByNameIgnoreCase(name.trim()).isPresent();
     }
 
     @Transactional(readOnly = true)

@@ -25,6 +25,7 @@ public class PlayerAchievementsDtoMapper {
                 .achievements(playerAchievements.achievements().stream()
                         .map(PlayerAchievementsDtoMapper::toProgressDto)
                         .toList())
+                .secretsLeft(playerAchievements.secretsLeft())
                 .build();
     }
 
@@ -46,6 +47,7 @@ public class PlayerAchievementsDtoMapper {
                 .activityId(achievementProgress.activityId())
                 .activityName(achievementProgress.activityName())
                 .resetsAfterPrestige(achievementProgress.resetsAfterPrestige())
+                .secret(achievementProgress.secret())
                 .value(achievementProgress.value())
                 .levels(achievementProgress.levels().stream()
                         .map(PlayerAchievementsDtoMapper::toLevelDto)
@@ -53,7 +55,7 @@ public class PlayerAchievementsDtoMapper {
                 .build();
     }
 
-    private static AchievementLevelProgressDto toLevelDto(AchievementLevelProgress achievementLevelProgress) {
+    static AchievementLevelProgressDto toLevelDto(AchievementLevelProgress achievementLevelProgress) {
         return AchievementLevelProgressDtoBuilder.builder()
                 .threshold(achievementLevelProgress.threshold())
                 .reward(achievementLevelProgress.reward())

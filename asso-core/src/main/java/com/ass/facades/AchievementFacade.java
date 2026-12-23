@@ -5,7 +5,9 @@ import com.ass.domain.achievement.AchievementRule;
 import com.ass.domain.achievement.AchievementRuleOverview;
 import com.ass.domain.achievement.AchievementSettings;
 import com.ass.domain.achievement.AchievementSettingsOverview;
+import com.ass.domain.achievement.LeaderboardEntry;
 import com.ass.domain.achievement.PlayerAchievements;
+import com.ass.domain.achievement.PlayerProfile;
 import java.util.Collection;
 import java.util.List;
 
@@ -35,6 +37,18 @@ public interface AchievementFacade {
 
     /** Throws {@link com.ass.exceptions.MetaGameOffException} for a player without the meta-game. */
     PlayerAchievements getAchievements(long userId);
+
+    /**
+     * Everyone with a permanent achievement or a prestige, most permanent achievements first, then most prestiges. Without
+     * banned players and players without the meta-game; refused for a viewer without it, like {@link #getAchievements}.
+     */
+    List<LeaderboardEntry> getLeaderboard(long viewerId);
+
+    /**
+     * What a player has, as the viewer may see it: the secret achievements the viewer does not have are only counted.
+     * Throws {@link com.ass.exceptions.UserNotFoundException} for a player who can't be on the leaderboard.
+     */
+    PlayerProfile getPlayer(long viewerId, long playerId);
 
     /**
      * Pays the prestige reward and starts the player's next run, which resets their repeatable achievements. Unlocks and

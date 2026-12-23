@@ -30,6 +30,7 @@ class AchievementRuleEntityMapperTest {
                 .scope(AchievementScope.ONE_ACTIVITY)
                 .activityId(7L)
                 .resetsAfterPrestige(true)
+                .secret(true)
                 .levels(List.of(AchievementLevelBuilder.builder()
                         .id(9L)
                         .threshold(1000)

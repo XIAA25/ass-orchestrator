@@ -88,6 +88,9 @@ public class AchievementRuleService {
                 && !achievementRule.statistic().isResettable()) {
             throw new InvalidAchievementRuleException("This statistic can't reset after a prestige");
         }
+        if (achievementRule.secret() && achievementRule.resetsAfterPrestige()) {
+            throw new InvalidAchievementRuleException("Only a permanent achievement can be secret");
+        }
         AchievementRule valid = AchievementRuleBuilder.builder(achievementRule)
                 .name(validName(achievementRule.name()))
                 .levels(validLevels(achievementRule.levels()))

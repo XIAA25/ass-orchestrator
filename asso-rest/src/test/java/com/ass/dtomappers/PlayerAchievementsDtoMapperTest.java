@@ -45,6 +45,7 @@ class PlayerAchievementsDtoMapperTest {
                                 .activityId(7L)
                                 .activityName("maimai")
                                 .resetsAfterPrestige(true)
+                                .secret(true)
                                 .value(2)
                                 .levels(List.of(AchievementLevelProgressBuilder.builder()
                                         .threshold(1)
@@ -52,6 +53,7 @@ class PlayerAchievementsDtoMapperTest {
                                         .unlockedAt(UNLOCKED_AT)
                                         .build()))
                                 .build()))
+                        .secretsLeft(3)
                         .build()))
                 .usingRecursiveComparison()
                 .isEqualTo(PlayerAchievementsDtoBuilder.builder()
@@ -70,6 +72,7 @@ class PlayerAchievementsDtoMapperTest {
                                 .activityId(7L)
                                 .activityName("maimai")
                                 .resetsAfterPrestige(true)
+                                .secret(true)
                                 .value(2)
                                 .levels(List.of(AchievementLevelProgressDtoBuilder.builder()
                                         .threshold(1)
@@ -77,6 +80,7 @@ class PlayerAchievementsDtoMapperTest {
                                         .unlockedAt(UNLOCKED_AT)
                                         .build()))
                                 .build()))
+                        .secretsLeft(3)
                         .build());
     }
 }

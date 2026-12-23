@@ -250,7 +250,7 @@ class PrestigeIntegrationTest extends AbstractIntegrationTest {
     /** @param scope as JSON: null, or a quoted scope, followed by the activity id when there is one */
     private static String rule(String name, String statistic, String scope, boolean resets, String levels) {
         return String.format(
-                "{\"name\":\"%s\",\"statistic\":\"%s\",\"scope\":%s,\"resetsAfterPrestige\":%b,\"levels\":%s}",
+                "{\"name\":\"%s\",\"statistic\":\"%s\",\"scope\":%s,\"resetsAfterPrestige\":%b,\"secret\":false,\"levels\":%s}",
                 name, statistic, scope, resets, levels);
     }
 

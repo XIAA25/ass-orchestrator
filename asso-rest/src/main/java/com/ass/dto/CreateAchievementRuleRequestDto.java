@@ -26,5 +26,8 @@ public record CreateAchievementRuleRequestDto(
         @Schema(description = "Counts since the last prestige, unlockable once per run; never for TIMES_PRESTIGED")
         Boolean resetsAfterPrestige,
 
+        @NotNull @Schema(description = "Only who has it sees what it is; never together with resetsAfterPrestige")
+        Boolean secret,
+
         @NotNull @Schema(description = "1-20 levels, each reaching a different number")
         List<@NotNull @Valid AchievementLevelDto> levels) {}

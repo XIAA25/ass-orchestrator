@@ -26,6 +26,7 @@ public class AchievementRuleDtoMapper {
                 .scope(achievementRule.scope())
                 .activityId(achievementRule.activityId())
                 .resetsAfterPrestige(achievementRule.resetsAfterPrestige())
+                .secret(achievementRule.secret())
                 .levels(achievementRule.levels().stream()
                         .map(level -> AchievementLevelDtoBuilder.builder()
                                 .threshold(level.threshold())
@@ -45,6 +46,7 @@ public class AchievementRuleDtoMapper {
                 .scope(createAchievementRuleRequestDto.scope())
                 .activityId(createAchievementRuleRequestDto.activityId())
                 .resetsAfterPrestige(createAchievementRuleRequestDto.resetsAfterPrestige())
+                .secret(createAchievementRuleRequestDto.secret())
                 .levels(toLevels(createAchievementRuleRequestDto.levels()))
                 .enabled(true)
                 .build();
@@ -58,6 +60,7 @@ public class AchievementRuleDtoMapper {
                 .scope(updateAchievementRuleRequestDto.scope())
                 .activityId(updateAchievementRuleRequestDto.activityId())
                 .resetsAfterPrestige(updateAchievementRuleRequestDto.resetsAfterPrestige())
+                .secret(updateAchievementRuleRequestDto.secret())
                 .levels(toLevels(updateAchievementRuleRequestDto.levels()))
                 .enabled(updateAchievementRuleRequestDto.enabled())
                 .build();

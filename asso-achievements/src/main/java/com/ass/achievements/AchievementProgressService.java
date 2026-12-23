@@ -1,5 +1,6 @@
 package com.ass.achievements;
 
+import com.ass.domain.achievement.AchievementLevel;
 import com.ass.domain.achievement.AchievementLevelProgress;
 import com.ass.domain.achievement.AchievementLevelProgressBuilder;
 import com.ass.domain.achievement.AchievementProgress;
@@ -7,23 +8,20 @@ import com.ass.domain.achievement.AchievementProgressBuilder;
 import com.ass.domain.achievement.AchievementRule;
 import com.ass.domain.achievement.AchievementScope;
 import com.ass.domain.achievement.AchievementSettings;
+import com.ass.domain.achievement.AchievementUnlock;
 import com.ass.domain.achievement.PlayerAchievements;
 import com.ass.domain.achievement.PlayerAchievementsBuilder;
 import com.ass.domain.achievement.PrestigeProgress;
 import com.ass.domain.achievement.PrestigeProgressBuilder;
 import com.ass.domain.queue.Activity;
-import com.ass.domain.user.User;
-import com.ass.exceptions.MetaGameOffException;
-import com.ass.exceptions.UserNotFoundException;
 import com.ass.facades.QueueFacade;
 import com.ass.genericrepositories.AchievementRuleCoreRepository;
 import com.ass.genericrepositories.AchievementSettingsCoreRepository;
 import com.ass.services.CurrencyService;
-import com.ass.services.UserService;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,26 +43,25 @@ public class AchievementProgressService {
     private QueueFacade queueFacade;
 
     @Autowired
-    private UserService userService;
-
-    @Autowired
     private CurrencyService currencyService;
 
     @Transactional(readOnly = true)
     public PlayerAchievements getAchievements(long userId) {
-        User user = userService.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
-        if (!user.metaGameOptIn()) {
-            throw new MetaGameOffException();
-        }
+        playerStandingService.requireParticipant(userId);
         PlayerStanding standing =
                 playerStandingService.findStandings(List.of(userId)).get(userId);
         List<Activity> activities = queueFacade.listAllActivities();
         List<AchievementProgress> achievements = new ArrayList<>();
+        int secretsLeft = 0;
         for (AchievementRule achievementRule : achievementRuleCoreRepository.findAll()) {
             for (Activity activity : activitiesOf(achievementRule, activities)) {
                 AchievementProgress progress = progress(achievementRule, activity, standing);
                 if (!progress.levels().isEmpty()) {
                     achievements.add(progress);
+                }
+                if (achievementRule.secret() && isOpen(achievementRule, activity)) {
+                    secretsLeft +=
+                            achievementRule.levels().size() - progress.levels().size();
                 }
             }
         }
@@ -72,6 +69,7 @@ public class AchievementProgressService {
                 .balance(currencyService.getBalance(userId))
                 .prestige(prestigeProgress(standing))
                 .achievements(achievements)
+                .secretsLeft(secretsLeft)
                 .build();
     }
 
@@ -101,27 +99,28 @@ public class AchievementProgressService {
         return achievementRule.enabled() && (activity == null || activity.enabled());
     }
 
+    /** @param unlock what a player has of the level: with what it paid them, which may differ from what it pays now */
+    static AchievementLevelProgress levelProgress(AchievementLevel level, Optional<AchievementUnlock> unlock) {
+        return AchievementLevelProgressBuilder.builder()
+                .threshold(level.threshold())
+                .reward(unlock.map(AchievementUnlock::reward).orElse(level.reward()))
+                .unlockedAt(unlock.map(AchievementUnlock::unlockedAt).orElse(null))
+                .build();
+    }
+
     // While the rule or its activity is off, nothing more can be unlocked: only what the player has is left to show.
+    // Of a secret rule that is all they ever see.
     private static AchievementProgress progress(
             AchievementRule achievementRule, Activity activity, PlayerStanding standing) {
         Long activityId = activity == null ? null : activity.id();
         boolean open = isOpen(achievementRule, activity);
-        List<AchievementLevelProgress> levels = achievementRule.levels().stream()
-                .map(level -> standing.unlocks().stream()
-                        .filter(unlock ->
-                                unlock.levelId().equals(level.id()) && Objects.equals(unlock.activityId(), activityId))
-                        .findFirst()
-                        .map(unlock -> AchievementLevelProgressBuilder.builder()
-                                .threshold(level.threshold())
-                                .reward(unlock.reward())
-                                .unlockedAt(unlock.unlockedAt())
-                                .build())
-                        .orElseGet(() -> AchievementLevelProgressBuilder.builder()
-                                .threshold(level.threshold())
-                                .reward(level.reward())
-                                .build()))
-                .filter(level -> open || level.unlockedAt() != null)
-                .toList();
+        List<AchievementLevelProgress> levels = new ArrayList<>();
+        for (AchievementLevel level : achievementRule.levels()) {
+            Optional<AchievementUnlock> unlock = standing.unlockOf(level.id(), activityId);
+            if (unlock.isPresent() || (open && !achievementRule.secret())) {
+                levels.add(levelProgress(level, unlock));
+            }
+        }
         return AchievementProgressBuilder.builder()
                 .ruleId(achievementRule.id())
                 .name(achievementRule.name())
@@ -130,6 +129,7 @@ public class AchievementProgressService {
                 .activityId(activityId)
                 .activityName(activity == null ? null : activity.name())
                 .resetsAfterPrestige(achievementRule.resetsAfterPrestige())
+                .secret(achievementRule.secret())
                 .value(AchievementCalculator.value(
                         achievementRule.statistic(), activityId, standing.totalsFor(achievementRule)))
                 .levels(levels)

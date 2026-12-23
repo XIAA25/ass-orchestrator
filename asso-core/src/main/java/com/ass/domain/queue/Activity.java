@@ -12,4 +12,10 @@ import io.soabase.recordbuilder.core.RecordBuilder;
  */
 @RecordBuilder
 public record Activity(
-        Long id, String name, int capacity, int minimumCycleSeconds, Integer coinsPerCycle, boolean enabled) {}
+        Long id, String name, int capacity, int minimumCycleSeconds, Integer coinsPerCycle, boolean enabled) {
+
+    /** What a counted cycle pays: its own amount, or the default from the settings. */
+    public int coinsPerCycleOr(int defaultCoins) {
+        return coinsPerCycle == null ? defaultCoins : coinsPerCycle;
+    }
+}

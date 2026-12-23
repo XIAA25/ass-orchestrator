@@ -41,6 +41,10 @@
         </dependency>
         <dependency>
             <groupId>com.ass</groupId>
+            <artifactId>asso-gacha</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.ass</groupId>
             <artifactId>asso-discord</artifactId>
         </dependency>
         <dependency>

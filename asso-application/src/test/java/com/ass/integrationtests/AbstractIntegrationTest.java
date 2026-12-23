@@ -80,6 +80,7 @@ public abstract class AbstractIntegrationTest {
         jdbcTemplate.update("UPDATE branding SET name = 'Arcade Scheduling System', primary_color = '#2563eb',"
                 + " secondary_color = '#5b4bff', currency_name = 'coins',"
                 + " logo_image_id = NULL");
+        jdbcTemplate.update("DELETE FROM gacha_item");
         jdbcTemplate.update("DELETE FROM image");
         // The queue settings keep their single row: they are reset to the defaults of migration V9.
         jdbcTemplate.update("UPDATE queue_settings SET turn_offer_seconds = 120,"

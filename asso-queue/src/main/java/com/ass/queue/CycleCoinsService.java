@@ -50,8 +50,7 @@ public class CycleCoinsService {
         int defaultCoins = queueSettingsCoreRepository.find().coinsPerCycle();
         List<CurrencyTransaction> payments = new ArrayList<>();
         for (Play play : countedPlays) {
-            Integer ownCoins = activities.get(play.activityId()).coinsPerCycle();
-            int coins = ownCoins == null ? defaultCoins : ownCoins;
+            int coins = activities.get(play.activityId()).coinsPerCycleOr(defaultCoins);
             if (coins > 0 && participantIds.contains(play.userId())) {
                 payments.add(CurrencyTransactionBuilder.builder()
                         .userId(play.userId())

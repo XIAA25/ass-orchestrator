@@ -15,4 +15,8 @@ public interface AchievementUnlockRepository extends JpaRepository<AchievementUn
 
     @Query("select distinct u.levelId from AchievementUnlockEntity u")
     Set<Long> findUnlockedLevelIds();
+
+    // One row per player: user id, number of permanent achievements.
+    @Query("select u.userId, count(u) from AchievementUnlockEntity u where u.run is null group by u.userId")
+    List<Object[]> countPermanentPerPlayer();
 }

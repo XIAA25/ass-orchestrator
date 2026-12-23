@@ -5,7 +5,9 @@ import com.ass.domain.achievement.AchievementRule;
 import com.ass.domain.achievement.AchievementRuleOverview;
 import com.ass.domain.achievement.AchievementSettings;
 import com.ass.domain.achievement.AchievementSettingsOverview;
+import com.ass.domain.achievement.LeaderboardEntry;
 import com.ass.domain.achievement.PlayerAchievements;
+import com.ass.domain.achievement.PlayerProfile;
 import com.ass.facades.AchievementFacade;
 import java.util.Collection;
 import java.util.List;
@@ -26,6 +28,9 @@ public class AchievementFacadeImpl implements AchievementFacade {
 
     @Autowired
     private PrestigeService prestigeService;
+
+    @Autowired
+    private LeaderboardService leaderboardService;
 
     @Override
     public List<AchievementRuleOverview> listRules() {
@@ -55,6 +60,16 @@ public class AchievementFacadeImpl implements AchievementFacade {
     @Override
     public PlayerAchievements getAchievements(long userId) {
         return achievementProgressService.getAchievements(userId);
+    }
+
+    @Override
+    public List<LeaderboardEntry> getLeaderboard(long viewerId) {
+        return leaderboardService.getLeaderboard(viewerId);
+    }
+
+    @Override
+    public PlayerProfile getPlayer(long viewerId, long playerId) {
+        return leaderboardService.getPlayer(viewerId, playerId);
     }
 
     @Override

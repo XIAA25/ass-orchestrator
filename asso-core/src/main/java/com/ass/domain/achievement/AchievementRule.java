@@ -11,6 +11,7 @@ import java.util.List;
  * @param activityId only set when the scope is one activity
  * @param resetsAfterPrestige repeatable: counts since the player's last prestige, and each level can be unlocked once per
  *     run. Otherwise permanent: the all-time total, unlocked once
+ * @param secret only players who have one of its achievements see what that one is; permanent rules only
  * @param levels lowest threshold first
  */
 @RecordBuilder
@@ -21,5 +22,6 @@ public record AchievementRule(
         AchievementScope scope,
         Long activityId,
         boolean resetsAfterPrestige,
+        boolean secret,
         List<AchievementLevel> levels,
         boolean enabled) {}

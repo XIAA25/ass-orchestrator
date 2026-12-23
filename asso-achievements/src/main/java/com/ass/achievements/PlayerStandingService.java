@@ -4,9 +4,13 @@ import com.ass.achievements.AchievementCalculator.Totals;
 import com.ass.domain.achievement.AchievementUnlock;
 import com.ass.domain.achievement.Prestige;
 import com.ass.domain.queue.CycleTotals;
+import com.ass.domain.user.User;
+import com.ass.exceptions.MetaGameOffException;
+import com.ass.exceptions.UserNotFoundException;
 import com.ass.facades.QueueFacade;
 import com.ass.genericrepositories.AchievementUnlockCoreRepository;
 import com.ass.genericrepositories.PrestigeCoreRepository;
+import com.ass.services.UserService;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -28,6 +32,18 @@ public class PlayerStandingService {
 
     @Autowired
     private AchievementUnlockCoreRepository achievementUnlockCoreRepository;
+
+    @Autowired
+    private UserService userService;
+
+    /** The user, when they take part in the meta-game; else throws {@link MetaGameOffException}. */
+    public User requireParticipant(long userId) {
+        User user = userService.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        if (!user.metaGameOptIn()) {
+            throw new MetaGameOffException();
+        }
+        return user;
+    }
 
     /** One for every player asked for, by user id. */
     @Transactional(readOnly = true)

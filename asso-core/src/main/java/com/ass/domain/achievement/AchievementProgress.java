@@ -10,6 +10,7 @@ import java.util.List;
  * @param activityId null when it is not about one activity
  * @param resetsAfterPrestige then the value and the levels are those of the current run
  * @param value the statistic now
+ * @param secret then the levels are only those the player has
  * @param levels lowest first; only those the player has when nothing more can be unlocked
  */
 @RecordBuilder
@@ -21,5 +22,6 @@ public record AchievementProgress(
         Long activityId,
         String activityName,
         boolean resetsAfterPrestige,
+        boolean secret,
         long value,
         List<AchievementLevelProgress> levels) {}

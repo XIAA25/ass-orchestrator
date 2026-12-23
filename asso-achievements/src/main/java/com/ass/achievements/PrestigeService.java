@@ -9,18 +9,14 @@ import com.ass.domain.achievement.PrestigeBuilder;
 import com.ass.domain.currency.CurrencyTransactionBuilder;
 import com.ass.domain.currency.CurrencyTransactionReason;
 import com.ass.domain.queue.Activity;
-import com.ass.domain.user.User;
 import com.ass.exceptions.InvalidAchievementSettingsException;
-import com.ass.exceptions.MetaGameOffException;
 import com.ass.exceptions.PrestigeNotAvailableException;
-import com.ass.exceptions.UserNotFoundException;
 import com.ass.facades.QueueFacade;
 import com.ass.genericrepositories.AchievementRuleCoreRepository;
 import com.ass.genericrepositories.AchievementSettingsCoreRepository;
 import com.ass.genericrepositories.MetaGameCoreRepository;
 import com.ass.genericrepositories.PrestigeCoreRepository;
 import com.ass.services.CurrencyService;
-import com.ass.services.UserService;
 import java.time.Clock;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,9 +55,6 @@ public class PrestigeService {
     private QueueFacade queueFacade;
 
     @Autowired
-    private UserService userService;
-
-    @Autowired
     private CurrencyService currencyService;
 
     @Autowired
@@ -71,10 +64,7 @@ public class PrestigeService {
     @Transactional
     public PlayerAchievements prestige(long userId) {
         metaGameCoreRepository.lockMetaGame();
-        User user = userService.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
-        if (!user.metaGameOptIn()) {
-            throw new MetaGameOffException();
-        }
+        playerStandingService.requireParticipant(userId);
         List<Long> userIds = List.of(userId);
         // First what the run that ends still has to unlock: a cycle may have ended a moment ago.
         achievementCheckService.checkPlayers(userIds);

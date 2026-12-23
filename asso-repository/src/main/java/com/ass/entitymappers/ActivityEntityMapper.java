@@ -14,6 +14,7 @@ public class ActivityEntityMapper {
                 .name(activityEntity.getName())
                 .capacity(activityEntity.getCapacity())
                 .minimumCycleSeconds(activityEntity.getMinimumCycleSeconds())
+                .coinsPerCycle(activityEntity.getCoinsPerCycle())
                 .enabled(activityEntity.isEnabled())
                 .build();
     }
@@ -33,6 +34,7 @@ public class ActivityEntityMapper {
         activityEntity.setName(activity.name());
         activityEntity.setCapacity(activity.capacity());
         activityEntity.setMinimumCycleSeconds(activity.minimumCycleSeconds());
+        activityEntity.setCoinsPerCycle(activity.coinsPerCycle());
         activityEntity.setEnabled(activity.enabled());
     }
 }

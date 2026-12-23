@@ -99,6 +99,9 @@ public class QueueService {
     private UserService userService;
 
     @Autowired
+    private CycleCoinsService cycleCoinsService;
+
+    @Autowired
     private Clock clock;
 
     @Autowired
@@ -653,17 +656,15 @@ public class QueueService {
         }
     }
 
-    /** The only way a play is stored, so that no way of ending one forgets to announce its cycle. */
+    /** The only way a play is stored, so that no way of ending one forgets to pay and announce its cycle. */
     private void savePlays(List<Play> plays) {
         playCoreRepository.saveAll(plays);
-        List<Long> userIds = plays.stream()
-                .filter(Play::counted)
-                .map(Play::userId)
-                .distinct()
-                .toList();
-        if (!userIds.isEmpty()) {
-            applicationEventPublisher.publishEvent(
-                    CyclesCompletedBuilder.builder().userIds(userIds).build());
+        List<Play> countedPlays = plays.stream().filter(Play::counted).toList();
+        if (!countedPlays.isEmpty()) {
+            cycleCoinsService.pay(countedPlays);
+            applicationEventPublisher.publishEvent(CyclesCompletedBuilder.builder()
+                    .userIds(countedPlays.stream().map(Play::userId).distinct().toList())
+                    .build());
         }
     }
 

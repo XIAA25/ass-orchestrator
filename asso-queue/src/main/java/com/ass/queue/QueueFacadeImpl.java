@@ -38,6 +38,7 @@ public class QueueFacadeImpl implements QueueFacade {
     static final int CROSS_ACTIVITY_TURN_OFFER_SECONDS_MAX = 300;
     static final int COURTESY_COOLDOWN_SECONDS_MAX = 300;
     static final int MAX_CATCH_UP_CYCLES_MAX = 10;
+    static final int COINS_PER_CYCLE_MAX = 1_000_000;
 
     @Autowired
     private ActivityCoreRepository activityCoreRepository;
@@ -71,6 +72,7 @@ public class QueueFacadeImpl implements QueueFacade {
                 .name(name)
                 .capacity(activity.capacity())
                 .minimumCycleSeconds(activity.minimumCycleSeconds())
+                .coinsPerCycle(activity.coinsPerCycle())
                 .enabled(true)
                 .build());
     }
@@ -90,6 +92,7 @@ public class QueueFacadeImpl implements QueueFacade {
                 .name(name)
                 .capacity(activity.capacity())
                 .minimumCycleSeconds(activity.minimumCycleSeconds())
+                .coinsPerCycle(activity.coinsPerCycle())
                 .enabled(activity.enabled())
                 .build());
         queueService.applyActivityChange(updated);
@@ -215,6 +218,7 @@ public class QueueFacadeImpl implements QueueFacade {
                 0,
                 MAX_CATCH_UP_CYCLES_MAX,
                 "Maximum catch-up must be between %d and %d cycles");
+        requireBetween(settings.coinsPerCycle(), 0, COINS_PER_CYCLE_MAX, "Coins per cycle must be between %d and %d");
     }
 
     private static void requireBetween(int value, int min, int max, String messageFormat) {
@@ -235,6 +239,10 @@ public class QueueFacadeImpl implements QueueFacade {
         if (activity.minimumCycleSeconds() < 0 || activity.minimumCycleSeconds() > MINIMUM_CYCLE_SECONDS_MAX) {
             throw new InvalidActivityException(
                     "Minimum cycle time must be between 0 and " + MINIMUM_CYCLE_SECONDS_MAX + " seconds");
+        }
+        if (activity.coinsPerCycle() != null
+                && (activity.coinsPerCycle() < 0 || activity.coinsPerCycle() > COINS_PER_CYCLE_MAX)) {
+            throw new InvalidActivityException("Coins per cycle must be between 0 and " + COINS_PER_CYCLE_MAX);
         }
         return name;
     }

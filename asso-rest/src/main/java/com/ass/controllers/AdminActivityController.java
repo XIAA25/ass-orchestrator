@@ -68,7 +68,7 @@ public class AdminActivityController {
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Replace an activity's name, capacity, minimum cycle time and on/off flag")
+    @Operation(summary = "Replace an activity's name, capacity, minimum cycle time, coins per cycle and on/off flag")
     public AdminActivityDto updateActivity(
             @PathVariable long id, @Valid @RequestBody UpdateActivityRequestDto updateActivityRequestDto) {
         return adminActivityDtoMapper.toDto(

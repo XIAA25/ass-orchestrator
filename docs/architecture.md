@@ -134,7 +134,9 @@ Rules:
   last shutdown cut off.
 - **`FirstDinnerVoteCast`** (published by `DinnerService.vote` with the first vote of a poll; `asso-achievements` checks that
   player): the same phase as `CyclesCompleted`, and made up for in the same way: the poll remembers its first voter.
-- **The currency belongs to core**: achievements and gacha both write to it, and neither depends on the other. The
+- **The currency belongs to core**: the queue, the achievements and the gacha write to it, and none depends on another.
+  The queue pays a counted cycle in the transaction that stores the play, not through `CyclesCompleted`: a lost event
+  would be a lost payment, because nothing pays it later. The
   balance is the sum of `currency_transaction`, whose rows are only added ([achievements A-D8](../../docs/product/achievements.md#a-d8--the-currency)).
 
 ## Data ownership

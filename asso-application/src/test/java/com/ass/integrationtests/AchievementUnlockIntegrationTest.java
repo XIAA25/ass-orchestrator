@@ -367,6 +367,8 @@ class AchievementUnlockIntegrationTest extends AbstractIntegrationTest {
                         .name(name)
                         .capacity(1)
                         .minimumCycleSeconds(0)
+                        // So the balance is only what the achievements pay.
+                        .coinsPerCycle(0)
                         .build())
                 .id();
     }

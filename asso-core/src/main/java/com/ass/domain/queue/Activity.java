@@ -7,7 +7,9 @@ import io.soabase.recordbuilder.core.RecordBuilder;
  *
  * @param capacity how many players take part at the same time
  * @param minimumCycleSeconds how long a turn must last before it counts as a cycle; 0 counts it immediately
+ * @param coinsPerCycle what a counted cycle pays; null pays the default from the settings
  * @param enabled "on": visible to players. Activities are never deleted, only switched off.
  */
 @RecordBuilder
-public record Activity(Long id, String name, int capacity, int minimumCycleSeconds, boolean enabled) {}
+public record Activity(
+        Long id, String name, int capacity, int minimumCycleSeconds, Integer coinsPerCycle, boolean enabled) {}

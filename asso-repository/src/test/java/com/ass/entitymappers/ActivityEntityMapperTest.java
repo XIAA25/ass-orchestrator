@@ -19,6 +19,7 @@ class ActivityEntityMapperTest {
             .name("maimai")
             .capacity(2)
             .minimumCycleSeconds(60)
+            .coinsPerCycle(500)
             .enabled(false)
             .build();
 
@@ -31,6 +32,7 @@ class ActivityEntityMapperTest {
                 .name("maimai")
                 .capacity(2)
                 .minimumCycleSeconds(60)
+                .coinsPerCycle(500)
                 .enabled(false)
                 .build();
         activityEntity.setId(4L);
@@ -46,6 +48,7 @@ class ActivityEntityMapperTest {
                 .name("maimai")
                 .capacity(2)
                 .minimumCycleSeconds(60)
+                .coinsPerCycle(500)
                 .enabled(false)
                 .build();
 

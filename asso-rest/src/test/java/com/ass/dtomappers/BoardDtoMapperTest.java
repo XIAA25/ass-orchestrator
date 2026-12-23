@@ -56,7 +56,7 @@ class BoardDtoMapperTest {
                                 .offered(List.of(player(101L, "bob")))
                                 .waiting(List.of(player(102L, "cid"), player(103L, "dan")))
                                 .build()))
-                        .queueSettings(new QueueSettings(120, 30, 10, 1))
+                        .queueSettings(new QueueSettings(120, 30, 10, 1, 100))
                         .build()))
                 .usingRecursiveComparison()
                 .isEqualTo(BoardDtoBuilder.builder()
@@ -75,7 +75,7 @@ class BoardDtoMapperTest {
                                 .offered(List.of(playerDto(101L, "bob")))
                                 .waiting(List.of(playerDto(102L, "cid"), playerDto(103L, "dan")))
                                 .build()))
-                        .queueSettings(new QueueSettingsDto(120, 30, 10, 1))
+                        .queueSettings(new QueueSettingsDto(120, 30, 10, 1, 100))
                         .build());
     }
 
@@ -85,7 +85,7 @@ class BoardDtoMapperTest {
                         .toDto(BoardBuilder.builder()
                                 .now(NOW)
                                 .activities(List.of())
-                                .queueSettings(new QueueSettings(120, 30, 10, 1))
+                                .queueSettings(new QueueSettings(120, 30, 10, 1, 100))
                                 .build())
                         .session())
                 .isNull();

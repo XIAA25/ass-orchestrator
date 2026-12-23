@@ -15,6 +15,7 @@ public class UpdateActivityRequestDtoMapper {
                 .name(updateActivityRequestDto.name())
                 .capacity(updateActivityRequestDto.capacity())
                 .minimumCycleSeconds(updateActivityRequestDto.minimumCycleSeconds())
+                .coinsPerCycle(updateActivityRequestDto.coinsPerCycle())
                 .enabled(updateActivityRequestDto.enabled())
                 .build();
     }

@@ -15,4 +15,7 @@ public record QueueSettingsDto(
         int courtesyCooldownSeconds,
 
         @Schema(example = "1", description = "The fair queue's maximum catch-up, in cycles; 0: no catching up")
-        int maxCatchUpCycles) {}
+        int maxCatchUpCycles,
+
+        @Schema(example = "100", description = "What a cycle pays on an activity without its own amount")
+        int coinsPerCycle) {}

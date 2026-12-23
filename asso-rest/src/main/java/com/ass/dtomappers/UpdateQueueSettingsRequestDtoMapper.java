@@ -15,6 +15,7 @@ public class UpdateQueueSettingsRequestDtoMapper {
                 .crossActivityTurnOfferSeconds(updateQueueSettingsRequestDto.crossActivityTurnOfferSeconds())
                 .courtesyCooldownSeconds(updateQueueSettingsRequestDto.courtesyCooldownSeconds())
                 .maxCatchUpCycles(updateQueueSettingsRequestDto.maxCatchUpCycles())
+                .coinsPerCycle(updateQueueSettingsRequestDto.coinsPerCycle())
                 .build();
     }
 }

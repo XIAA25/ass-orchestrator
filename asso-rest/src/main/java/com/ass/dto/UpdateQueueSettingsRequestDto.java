@@ -19,4 +19,8 @@ public record UpdateQueueSettingsRequestDto(
         Integer courtesyCooldownSeconds,
 
         @NotNull @Schema(example = "1", description = "Maximum catch-up in cycles, 0-10 (0: no catching up)")
-        Integer maxCatchUpCycles) {}
+        Integer maxCatchUpCycles,
+
+        @NotNull
+        @Schema(example = "100", description = "What a cycle pays on an activity without its own amount, 0-1000000")
+        Integer coinsPerCycle) {}

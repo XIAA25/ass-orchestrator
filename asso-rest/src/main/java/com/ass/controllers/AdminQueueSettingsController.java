@@ -18,7 +18,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/admin/settings/queue")
-@Tag(name = "Settings (admin)", description = "The queue's settings: accept times, cooldown, maximum catch-up")
+@Tag(
+        name = "Settings (admin)",
+        description = "The queue's settings: accept times, cooldown, maximum catch-up, coins per cycle")
 public class AdminQueueSettingsController {
 
     @Autowired

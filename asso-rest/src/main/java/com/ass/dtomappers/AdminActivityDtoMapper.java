@@ -15,6 +15,7 @@ public class AdminActivityDtoMapper {
                 .name(activity.name())
                 .capacity(activity.capacity())
                 .minimumCycleSeconds(activity.minimumCycleSeconds())
+                .coinsPerCycle(activity.coinsPerCycle())
                 .enabled(activity.enabled())
                 .build();
     }

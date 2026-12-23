@@ -15,6 +15,7 @@ public class QueueSettingsDtoMapper {
                 .crossActivityTurnOfferSeconds(queueSettings.crossActivityTurnOfferSeconds())
                 .courtesyCooldownSeconds(queueSettings.courtesyCooldownSeconds())
                 .maxCatchUpCycles(queueSettings.maxCatchUpCycles())
+                .coinsPerCycle(queueSettings.coinsPerCycle())
                 .build();
     }
 }

@@ -15,6 +15,8 @@ public class DinnerPollEntityMapper {
                 .votingEndsAt(dinnerPollEntity.getVotingEndsAt())
                 .orderingEndsAt(dinnerPollEntity.getOrderingEndsAt())
                 .hidden(dinnerPollEntity.isHidden())
+                .firstVoterId(dinnerPollEntity.getFirstVoterId())
+                .firstVotedAt(dinnerPollEntity.getFirstVotedAt())
                 .build();
     }
 
@@ -24,5 +26,7 @@ public class DinnerPollEntityMapper {
         dinnerPollEntity.setVotingEndsAt(dinnerPoll.votingEndsAt());
         dinnerPollEntity.setOrderingEndsAt(dinnerPoll.orderingEndsAt());
         dinnerPollEntity.setHidden(dinnerPoll.hidden());
+        dinnerPollEntity.setFirstVoterId(dinnerPoll.firstVoterId());
+        dinnerPollEntity.setFirstVotedAt(dinnerPoll.firstVotedAt());
     }
 }

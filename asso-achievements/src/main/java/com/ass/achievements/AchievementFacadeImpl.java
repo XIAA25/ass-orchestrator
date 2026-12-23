@@ -8,6 +8,7 @@ import com.ass.domain.achievement.AchievementSettingsOverview;
 import com.ass.domain.achievement.LeaderboardEntry;
 import com.ass.domain.achievement.PlayerAchievements;
 import com.ass.domain.achievement.PlayerProfile;
+import com.ass.domain.user.User;
 import com.ass.facades.AchievementFacade;
 import java.util.Collection;
 import java.util.List;
@@ -19,6 +20,9 @@ public class AchievementFacadeImpl implements AchievementFacade {
 
     @Autowired
     private AchievementRuleService achievementRuleService;
+
+    @Autowired
+    private AchievementGivingService achievementGivingService;
 
     @Autowired
     private AchievementCheckService achievementCheckService;
@@ -50,6 +54,16 @@ public class AchievementFacadeImpl implements AchievementFacade {
     @Override
     public AchievementPreview previewRule(AchievementRule achievementRule) {
         return achievementRuleService.previewRule(achievementRule);
+    }
+
+    @Override
+    public List<User> listCandidates(long ruleId) {
+        return achievementGivingService.listCandidates(ruleId);
+    }
+
+    @Override
+    public void giveAchievement(long ruleId, long userId) {
+        achievementGivingService.give(ruleId, userId);
     }
 
     @Override

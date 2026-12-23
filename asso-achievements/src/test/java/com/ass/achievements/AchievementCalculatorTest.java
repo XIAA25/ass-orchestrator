@@ -24,7 +24,7 @@ class AchievementCalculatorTest {
     private static final long THIRD_LEVEL = 13;
 
     // 3 cycles and 1.5 hours of maimai, 1 cycle and half an hour of CHUNITHM.
-    private static final Totals TOTALS = new Totals(List.of(plays(MAIMAI, 3, 5400), plays(CHUNITHM, 1, 1800)), 2);
+    private static final Totals TOTALS = new Totals(List.of(plays(MAIMAI, 3, 5400), plays(CHUNITHM, 1, 1800)), 4, 2);
 
     @Test
     void cyclesAreCountedOnOneActivityOrTogether() {
@@ -51,7 +51,7 @@ class AchievementCalculatorTest {
         assertThat(AchievementCalculator.value(AchievementStatistic.DIFFERENT_ACTIVITIES, null, TOTALS))
                 .isEqualTo(2);
         assertThat(AchievementCalculator.value(
-                        AchievementStatistic.DIFFERENT_ACTIVITIES, null, new Totals(List.of(), 0)))
+                        AchievementStatistic.DIFFERENT_ACTIVITIES, null, new Totals(List.of(), 0, 0)))
                 .isZero();
     }
 
@@ -59,6 +59,18 @@ class AchievementCalculatorTest {
     void timesPrestigedIsNotAboutPlays() {
         assertThat(AchievementCalculator.value(AchievementStatistic.TIMES_PRESTIGED, null, TOTALS))
                 .isEqualTo(2);
+    }
+
+    @Test
+    void firstDinnerVotesAreNotAboutPlays() {
+        assertThat(AchievementCalculator.value(AchievementStatistic.FIRST_DINNER_VOTER, null, TOTALS))
+                .isEqualTo(4);
+    }
+
+    @Test
+    void whatTheAdminGivesIsNeverReached() {
+        assertThat(AchievementCalculator.value(AchievementStatistic.GIVEN_BY_ADMIN, null, TOTALS))
+                .isZero();
     }
 
     @Test

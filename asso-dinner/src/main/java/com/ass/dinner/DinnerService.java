@@ -13,9 +13,11 @@ import com.ass.domain.dinner.DinnerResultBuilder;
 import com.ass.domain.dinner.DinnerSettings;
 import com.ass.domain.dinner.DinnerView;
 import com.ass.domain.dinner.DinnerViewBuilder;
+import com.ass.domain.dinner.FirstDinnerVote;
 import com.ass.domain.dinner.Restaurant;
 import com.ass.domain.events.DinnerOrderingOpenedBuilder;
 import com.ass.domain.events.DinnerVotingStartedBuilder;
+import com.ass.domain.events.FirstDinnerVoteCastBuilder;
 import com.ass.domain.user.User;
 import com.ass.exceptions.DinnerActionNotAllowedException;
 import com.ass.exceptions.InvalidDinnerInputException;
@@ -116,6 +118,20 @@ public class DinnerService {
                         .userId(userId)
                         .choiceIds(restaurantIds)
                         .build());
+        // Under the dinner lock, so of two votes at the same moment one is first.
+        if (poll.firstVoterId() == null) {
+            dinnerCoreRepository.savePoll(DinnerPollBuilder.builder(poll)
+                    .firstVoterId(userId)
+                    .firstVotedAt(clock.instant())
+                    .build());
+            applicationEventPublisher.publishEvent(
+                    FirstDinnerVoteCastBuilder.builder().userId(userId).build());
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<FirstDinnerVote> findFirstVotes(Collection<Long> userIds) {
+        return dinnerCoreRepository.findFirstVotes(userIds);
     }
 
     @Transactional

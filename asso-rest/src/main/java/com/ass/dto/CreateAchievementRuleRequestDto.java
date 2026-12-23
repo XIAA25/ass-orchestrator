@@ -15,7 +15,7 @@ public record CreateAchievementRuleRequestDto(
 
         @NotNull AchievementStatistic statistic,
 
-        @Schema(description = "On which activities it counts; null for DIFFERENT_ACTIVITIES and TIMES_PRESTIGED")
+        @Schema(description = "On which activities it counts; only for CYCLES and TOTAL_HOURS, else null")
         AchievementScope scope,
 
         @Schema(description = "Only for the scope ONE_ACTIVITY")
@@ -23,11 +23,14 @@ public record CreateAchievementRuleRequestDto(
 
         // Boolean, not boolean: a missing choice is a validation error, never "permanent".
         @NotNull
-        @Schema(description = "Counts since the last prestige, unlockable once per run; never for TIMES_PRESTIGED")
+        @Schema(
+                description =
+                        "Counts since the last prestige, unlockable once per run; never for TIMES_PRESTIGED and GIVEN_BY_ADMIN")
         Boolean resetsAfterPrestige,
 
         @NotNull @Schema(description = "Only who has it sees what it is; never together with resetsAfterPrestige")
         Boolean secret,
 
-        @NotNull @Schema(description = "1-20 levels, each reaching a different number")
+        @NotNull
+        @Schema(description = "1-20 levels, each reaching a different number; for GIVEN_BY_ADMIN one, reaching 1")
         List<@NotNull @Valid AchievementLevelDto> levels) {}

@@ -35,4 +35,10 @@ public class DinnerPollEntity extends BaseEntity {
 
     @Column(name = "hidden", nullable = false)
     private boolean hidden;
+
+    @Column(name = "first_voter_id")
+    private Long firstVoterId;
+
+    @Column(name = "first_voted_at")
+    private Instant firstVotedAt;
 }

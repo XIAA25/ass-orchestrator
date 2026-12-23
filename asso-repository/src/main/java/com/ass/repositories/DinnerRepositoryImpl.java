@@ -4,6 +4,8 @@ import com.ass.domain.dinner.DinnerOption;
 import com.ass.domain.dinner.DinnerOptionBuilder;
 import com.ass.domain.dinner.DinnerPoll;
 import com.ass.domain.dinner.DinnerResponse;
+import com.ass.domain.dinner.FirstDinnerVote;
+import com.ass.domain.dinner.FirstDinnerVoteBuilder;
 import com.ass.entities.DinnerOptionEntity;
 import com.ass.entities.DinnerPollEntity;
 import com.ass.entities.DinnerResponseEntity;
@@ -68,6 +70,16 @@ public class DinnerRepositoryImpl implements DinnerCoreRepository {
                         .orElseThrow(() -> new IllegalStateException("Dinner poll " + dinnerPoll.id() + " is gone"));
         dinnerPollEntityMapper.copyToEntity(dinnerPoll, dinnerPollEntity);
         return dinnerPollEntityMapper.toDomain(dinnerPollRepository.save(dinnerPollEntity));
+    }
+
+    @Override
+    public List<FirstDinnerVote> findFirstVotes(Collection<Long> userIds) {
+        return dinnerPollRepository.findAllByFirstVoterIdIn(userIds).stream()
+                .map(dinnerPollEntity -> FirstDinnerVoteBuilder.builder()
+                        .userId(dinnerPollEntity.getFirstVoterId())
+                        .votedAt(dinnerPollEntity.getFirstVotedAt())
+                        .build())
+                .toList();
     }
 
     @Override

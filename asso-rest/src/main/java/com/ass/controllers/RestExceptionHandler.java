@@ -1,6 +1,7 @@
 package com.ass.controllers;
 
 import com.ass.exceptions.AchievementAlreadyUnlockedException;
+import com.ass.exceptions.AchievementNotGivableException;
 import com.ass.exceptions.ActivityNameAlreadyTakenException;
 import com.ass.exceptions.AdminNotBannableException;
 import com.ass.exceptions.AdminPasswordNotChangeableException;
@@ -69,6 +70,7 @@ public class RestExceptionHandler {
     @ExceptionHandler({
         UsernameAlreadyTakenException.class,
         AchievementAlreadyUnlockedException.class,
+        AchievementNotGivableException.class,
         ActivityNameAlreadyTakenException.class,
         AdminNotBannableException.class,
         AdminPasswordNotChangeableException.class,

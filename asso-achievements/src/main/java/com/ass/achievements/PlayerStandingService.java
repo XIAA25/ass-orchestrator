@@ -3,14 +3,17 @@ package com.ass.achievements;
 import com.ass.achievements.AchievementCalculator.Totals;
 import com.ass.domain.achievement.AchievementUnlock;
 import com.ass.domain.achievement.Prestige;
+import com.ass.domain.dinner.FirstDinnerVote;
 import com.ass.domain.queue.CycleTotals;
 import com.ass.domain.user.User;
 import com.ass.exceptions.MetaGameOffException;
 import com.ass.exceptions.UserNotFoundException;
+import com.ass.facades.DinnerFacade;
 import com.ass.facades.QueueFacade;
 import com.ass.genericrepositories.AchievementUnlockCoreRepository;
 import com.ass.genericrepositories.PrestigeCoreRepository;
 import com.ass.services.UserService;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -20,12 +23,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Reads where players are: from their recorded plays, their prestiges and what they unlocked. */
+/** Reads where players are: from their recorded plays and dinner votes, their prestiges and what they unlocked. */
 @Service
 public class PlayerStandingService {
 
     @Autowired
     private QueueFacade queueFacade;
+
+    @Autowired
+    private DinnerFacade dinnerFacade;
 
     @Autowired
     private PrestigeCoreRepository prestigeCoreRepository;
@@ -52,6 +58,8 @@ public class PlayerStandingService {
                 prestigeCoreRepository.findByUserIds(userIds).stream().collect(Collectors.groupingBy(Prestige::userId));
         Map<Long, List<CycleTotals>> playsByUser =
                 queueFacade.sumCycles(userIds).stream().collect(Collectors.groupingBy(CycleTotals::userId));
+        Map<Long, List<FirstDinnerVote>> firstVotesByUser =
+                dinnerFacade.findFirstVotes(userIds).stream().collect(Collectors.groupingBy(FirstDinnerVote::userId));
         Map<Long, List<AchievementUnlock>> unlocksByUser =
                 achievementUnlockCoreRepository.findByUserIds(userIds).stream()
                         .collect(Collectors.groupingBy(AchievementUnlock::userId));
@@ -63,23 +71,34 @@ public class PlayerStandingService {
                             userId,
                             prestigesByUser.getOrDefault(userId, List.of()),
                             playsByUser.getOrDefault(userId, List.of()),
+                            firstVotesByUser.getOrDefault(userId, List.of()),
                             unlocksByUser.getOrDefault(userId, List.of())));
         }
         return standings;
     }
 
     private PlayerStanding standing(
-            long userId, List<Prestige> prestiges, List<CycleTotals> plays, List<AchievementUnlock> unlocks) {
+            long userId,
+            List<Prestige> prestiges,
+            List<CycleTotals> plays,
+            List<FirstDinnerVote> firstVotes,
+            List<AchievementUnlock> unlocks) {
         int timesPrestiged = prestiges.size();
-        Totals allTime = new Totals(plays, timesPrestiged);
-        // One more query for each player who ever prestiged: a handful of people in one arcade.
+        Totals allTime = new Totals(plays, firstVotes.size(), timesPrestiged);
         Totals thisRun = prestiges.isEmpty()
                 ? allTime
-                : new Totals(
-                        queueFacade.sumCyclesAfter(userId, prestiges.getLast().prestigedAt()), timesPrestiged);
+                : totalsAfter(userId, prestiges.getLast().prestigedAt(), firstVotes, timesPrestiged);
         List<AchievementUnlock> current = unlocks.stream()
                 .filter(unlock -> unlock.run() == null || unlock.run() == timesPrestiged)
                 .toList();
         return new PlayerStanding(timesPrestiged, allTime, thisRun, current);
+    }
+
+    // One more query for each player who ever prestiged: a handful of people in one arcade.
+    private Totals totalsAfter(long userId, Instant prestigedAt, List<FirstDinnerVote> firstVotes, int timesPrestiged) {
+        int firstDinnerVotes = (int) firstVotes.stream()
+                .filter(firstVote -> firstVote.votedAt().isAfter(prestigedAt))
+                .count();
+        return new Totals(queueFacade.sumCyclesAfter(userId, prestigedAt), firstDinnerVotes, timesPrestiged);
     }
 }

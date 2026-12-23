@@ -2,8 +2,10 @@ package com.ass.dinner;
 
 import com.ass.domain.dinner.DinnerSettings;
 import com.ass.domain.dinner.DinnerView;
+import com.ass.domain.dinner.FirstDinnerVote;
 import com.ass.domain.dinner.Restaurant;
 import com.ass.facades.DinnerFacade;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -35,6 +37,11 @@ public class DinnerFacadeImpl implements DinnerFacade {
     @Override
     public void optOut(long userId) {
         dinnerService.optOut(userId);
+    }
+
+    @Override
+    public List<FirstDinnerVote> findFirstVotes(Collection<Long> userIds) {
+        return dinnerService.findFirstVotes(userIds);
     }
 
     @Override

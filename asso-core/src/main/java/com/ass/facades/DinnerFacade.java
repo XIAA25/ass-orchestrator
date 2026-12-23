@@ -2,7 +2,9 @@ package com.ass.facades;
 
 import com.ass.domain.dinner.DinnerSettings;
 import com.ass.domain.dinner.DinnerView;
+import com.ass.domain.dinner.FirstDinnerVote;
 import com.ass.domain.dinner.Restaurant;
+import java.util.Collection;
 import java.util.List;
 
 /** The dinner poll (dinner spec): rank restaurants, then order from the best two. */
@@ -19,6 +21,9 @@ public interface DinnerFacade {
 
     /** The user wants no food. Voting or ordering afterwards undoes it. */
     void optOut(long userId);
+
+    /** The polls in which these users voted first, whatever they did with that vote afterwards. */
+    List<FirstDinnerVote> findFirstVotes(Collection<Long> userIds);
 
     void startPoll();
 

@@ -14,6 +14,7 @@ public class CreateActivityRequestDtoMapper {
                 .name(createActivityRequestDto.name())
                 .capacity(createActivityRequestDto.capacity())
                 .minimumCycleSeconds(createActivityRequestDto.minimumCycleSeconds())
+                .coinsPerCycle(createActivityRequestDto.coinsPerCycle())
                 .build();
     }
 }

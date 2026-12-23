@@ -15,6 +15,7 @@ public class QueueSettingsEntityMapper {
                 .crossActivityTurnOfferSeconds(queueSettingsEntity.getCrossActivityTurnOfferSeconds())
                 .courtesyCooldownSeconds(queueSettingsEntity.getCourtesyCooldownSeconds())
                 .maxCatchUpCycles(queueSettingsEntity.getMaxCatchUpCycles())
+                .coinsPerCycle(queueSettingsEntity.getCoinsPerCycle())
                 .build();
     }
 
@@ -24,5 +25,6 @@ public class QueueSettingsEntityMapper {
         queueSettingsEntity.setCrossActivityTurnOfferSeconds(queueSettings.crossActivityTurnOfferSeconds());
         queueSettingsEntity.setCourtesyCooldownSeconds(queueSettings.courtesyCooldownSeconds());
         queueSettingsEntity.setMaxCatchUpCycles(queueSettings.maxCatchUpCycles());
+        queueSettingsEntity.setCoinsPerCycle(queueSettings.coinsPerCycle());
     }
 }

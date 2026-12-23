@@ -28,6 +28,9 @@ public class ActivityEntity extends BaseEntity {
     @Column(name = "minimum_cycle_seconds", nullable = false)
     private int minimumCycleSeconds;
 
+    @Column(name = "coins_per_cycle")
+    private Integer coinsPerCycle;
+
     @Column(name = "enabled", nullable = false)
     private boolean enabled;
 }

@@ -30,4 +30,7 @@ public class QueueSettingsEntity extends BaseEntity {
 
     @Column(name = "max_catch_up_cycles", nullable = false)
     private int maxCatchUpCycles;
+
+    @Column(name = "coins_per_cycle", nullable = false)
+    private int coinsPerCycle;
 }

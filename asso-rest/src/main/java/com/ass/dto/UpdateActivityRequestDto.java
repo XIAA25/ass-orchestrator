@@ -16,5 +16,8 @@ public record UpdateActivityRequestDto(
         @NotNull @Schema(example = "60", description = "Seconds a turn must last before it counts as a cycle, 0-3600")
         Integer minimumCycleSeconds,
 
+        @Schema(example = "500", description = "What a counted cycle pays, 0-1000000; without it, the default")
+        Integer coinsPerCycle,
+
         @NotNull @Schema(example = "true", description = "On: visible to players. Off: hidden")
         Boolean enabled) {}

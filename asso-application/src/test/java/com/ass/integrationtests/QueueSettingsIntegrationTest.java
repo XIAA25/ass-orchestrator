@@ -46,7 +46,8 @@ class QueueSettingsIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.turnOfferSeconds").value(120))
                 .andExpect(jsonPath("$.crossActivityTurnOfferSeconds").value(30))
                 .andExpect(jsonPath("$.courtesyCooldownSeconds").value(10))
-                .andExpect(jsonPath("$.maxCatchUpCycles").value(1));
+                .andExpect(jsonPath("$.maxCatchUpCycles").value(1))
+                .andExpect(jsonPath("$.coinsPerCycle").value(100));
     }
 
     @Test
@@ -67,7 +68,8 @@ class QueueSettingsIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.turnOfferSeconds").value(60))
                 .andExpect(jsonPath("$.crossActivityTurnOfferSeconds").value(20))
                 .andExpect(jsonPath("$.courtesyCooldownSeconds").value(0))
-                .andExpect(jsonPath("$.maxCatchUpCycles").value(3));
+                .andExpect(jsonPath("$.maxCatchUpCycles").value(3))
+                .andExpect(jsonPath("$.coinsPerCycle").value(250));
 
         mockMvc.perform(get(SETTINGS).cookie(admin))
                 .andExpect(jsonPath("$.turnOfferSeconds").value(60));
@@ -198,7 +200,7 @@ class QueueSettingsIntegrationTest extends AbstractIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"turnOfferSeconds": %d, "crossActivityTurnOfferSeconds": %d,
-                         "courtesyCooldownSeconds": %d, "maxCatchUpCycles": %d}""".formatted(turnOffer, crossActivity, cooldown, maxCatchUp)));
+                         "courtesyCooldownSeconds": %d, "maxCatchUpCycles": %d, "coinsPerCycle": 250}""".formatted(turnOffer, crossActivity, cooldown, maxCatchUp)));
     }
 
     private static Instant offerExpiresAt(ResultActions queueResponse, int index) throws Exception {

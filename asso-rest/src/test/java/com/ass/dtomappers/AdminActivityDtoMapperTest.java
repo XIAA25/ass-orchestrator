@@ -22,6 +22,7 @@ class AdminActivityDtoMapperTest {
                         .name("maimai")
                         .capacity(2)
                         .minimumCycleSeconds(60)
+                        .coinsPerCycle(500)
                         .enabled(false)
                         .build()))
                 .usingRecursiveComparison()
@@ -30,6 +31,7 @@ class AdminActivityDtoMapperTest {
                         .name("maimai")
                         .capacity(2)
                         .minimumCycleSeconds(60)
+                        .coinsPerCycle(500)
                         .enabled(false)
                         .build());
     }

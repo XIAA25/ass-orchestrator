@@ -260,7 +260,7 @@ class QueueFacadeImplTest {
 
     @Test
     void queueSettingsAreReadAndValidSettingsSaved() {
-        QueueSettings settings = new QueueSettings(90, 20, 0, 0);
+        QueueSettings settings = new QueueSettings(90, 20, 0, 0, 100);
         when(queueService.getSettings()).thenReturn(settings);
         when(queueService.updateSettings(settings)).thenReturn(settings);
 
@@ -270,11 +270,11 @@ class QueueFacadeImplTest {
 
     @Test
     void queueSettingsAcceptTheEdgesOfEveryRange() {
-        queueFacadeImpl.updateQueueSettings(new QueueSettings(30, 10, 0, 0));
-        queueFacadeImpl.updateQueueSettings(new QueueSettings(600, 300, 300, 10));
+        queueFacadeImpl.updateQueueSettings(new QueueSettings(30, 10, 0, 0, 100));
+        queueFacadeImpl.updateQueueSettings(new QueueSettings(600, 300, 300, 10, 100));
 
-        verify(queueService).updateSettings(new QueueSettings(30, 10, 0, 0));
-        verify(queueService).updateSettings(new QueueSettings(600, 300, 300, 10));
+        verify(queueService).updateSettings(new QueueSettings(30, 10, 0, 0, 100));
+        verify(queueService).updateSettings(new QueueSettings(600, 300, 300, 10, 100));
     }
 
     @ParameterizedTest
@@ -290,19 +290,22 @@ class QueueFacadeImplTest {
         String turnOffer = "Time to accept a turn must be between 30 and 600 seconds";
         String crossActivity = "Time to accept while playing elsewhere must be between 10 and 300 seconds";
         String cooldown = "Courtesy cooldown must be between 0 and 300 seconds";
+        String coins = "Coins per cycle must be between 0 and 1000000";
         String catchUp = "Maximum catch-up must be between 0 and 10 cycles";
         return Stream.of(
-                Arguments.of(new QueueSettings(29, 10, 10, 1), turnOffer),
-                Arguments.of(new QueueSettings(601, 30, 10, 1), turnOffer),
-                Arguments.of(new QueueSettings(120, 9, 10, 1), crossActivity),
-                Arguments.of(new QueueSettings(600, 301, 10, 1), crossActivity),
+                Arguments.of(new QueueSettings(29, 10, 10, 1, 100), turnOffer),
+                Arguments.of(new QueueSettings(601, 30, 10, 1, 100), turnOffer),
+                Arguments.of(new QueueSettings(120, 9, 10, 1, 100), crossActivity),
+                Arguments.of(new QueueSettings(600, 301, 10, 1, 100), crossActivity),
                 Arguments.of(
-                        new QueueSettings(40, 50, 10, 1),
+                        new QueueSettings(40, 50, 10, 1, 100),
                         "Time to accept while playing elsewhere cannot be longer than the time to accept a turn"),
-                Arguments.of(new QueueSettings(120, 30, -1, 1), cooldown),
-                Arguments.of(new QueueSettings(120, 30, 301, 1), cooldown),
-                Arguments.of(new QueueSettings(120, 30, 10, -1), catchUp),
-                Arguments.of(new QueueSettings(120, 30, 10, 11), catchUp));
+                Arguments.of(new QueueSettings(120, 30, -1, 1, 100), cooldown),
+                Arguments.of(new QueueSettings(120, 30, 301, 1, 100), cooldown),
+                Arguments.of(new QueueSettings(120, 30, 10, -1, 100), catchUp),
+                Arguments.of(new QueueSettings(120, 30, 10, 11, 100), catchUp),
+                Arguments.of(new QueueSettings(120, 30, 10, 1, -1), coins),
+                Arguments.of(new QueueSettings(120, 30, 10, 1, 1_000_001), coins));
     }
 
     private static Activity activity(Long id, String name, int capacity, int minimumCycleSeconds, boolean enabled) {

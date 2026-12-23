@@ -13,7 +13,12 @@ import io.soabase.recordbuilder.core.RecordBuilder;
  *     can rejoin that activity; 0 switches the cooldown off
  * @param maxCatchUpCycles the fair queue's maximum catch-up (K): a player joining further behind the activity's
  *     pace has the rest forgiven (counted as played); 0 switches catching up off
+ * @param coinsPerCycle what a counted cycle pays on an activity without its own amount
  */
 @RecordBuilder
 public record QueueSettings(
-        int turnOfferSeconds, int crossActivityTurnOfferSeconds, int courtesyCooldownSeconds, int maxCatchUpCycles) {}
+        int turnOfferSeconds,
+        int crossActivityTurnOfferSeconds,
+        int courtesyCooldownSeconds,
+        int maxCatchUpCycles,
+        int coinsPerCycle) {}

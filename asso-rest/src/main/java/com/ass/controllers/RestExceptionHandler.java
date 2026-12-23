@@ -6,12 +6,14 @@ import com.ass.exceptions.ActivityNameAlreadyTakenException;
 import com.ass.exceptions.AdminNotBannableException;
 import com.ass.exceptions.AdminPasswordNotChangeableException;
 import com.ass.exceptions.DinnerActionNotAllowedException;
+import com.ass.exceptions.GiftNotAllowedException;
 import com.ass.exceptions.ImageTooLargeException;
 import com.ass.exceptions.InvalidAchievementRuleException;
 import com.ass.exceptions.InvalidAchievementSettingsException;
 import com.ass.exceptions.InvalidActivityException;
 import com.ass.exceptions.InvalidActivityOrderException;
 import com.ass.exceptions.InvalidBrandingException;
+import com.ass.exceptions.InvalidCoinGiftException;
 import com.ass.exceptions.InvalidCredentialsException;
 import com.ass.exceptions.InvalidDinnerInputException;
 import com.ass.exceptions.InvalidDiscordUserIdException;
@@ -54,6 +56,7 @@ public class RestExceptionHandler {
         InvalidBrandingException.class,
         InvalidDinnerInputException.class,
         InvalidDiscordUserIdException.class,
+        InvalidCoinGiftException.class,
         InvalidQueueSettingsException.class,
         InvalidImageException.class,
         WrongCurrentPasswordException.class
@@ -75,6 +78,7 @@ public class RestExceptionHandler {
         AdminNotBannableException.class,
         AdminPasswordNotChangeableException.class,
         DinnerActionNotAllowedException.class,
+        GiftNotAllowedException.class,
         MetaGameOffException.class,
         PrestigeNotAvailableException.class,
         QueueActionNotAllowedException.class,

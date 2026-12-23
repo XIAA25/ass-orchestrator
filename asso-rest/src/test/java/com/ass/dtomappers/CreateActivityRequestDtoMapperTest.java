@@ -21,12 +21,14 @@ class CreateActivityRequestDtoMapperTest {
                         .name("maimai")
                         .capacity(2)
                         .minimumCycleSeconds(60)
+                        .coinsPerCycle(500)
                         .build()))
                 .usingRecursiveComparison()
                 .isEqualTo(ActivityBuilder.builder()
                         .name("maimai")
                         .capacity(2)
                         .minimumCycleSeconds(60)
+                        .coinsPerCycle(500)
                         .build());
     }
 }

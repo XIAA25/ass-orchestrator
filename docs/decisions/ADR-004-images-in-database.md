@@ -22,6 +22,18 @@ character and its image.
 - Uploads are validated in the backend: maximum size (setting), allowed types checked against the
   file's actual bytes (magic numbers), not just the declared content type.
 
+## Shrinking (DECIDED by Guillaume, 2026-12-23)
+
+- An **item's** image is stored with sides of at most 800 pixels, as a JPEG (quality 85%) or a PNG, whichever is smaller;
+  always a PNG when something is transparent. The original (up to 10 MB) is not kept. The logo is stored as uploaded.
+- `ImageShrinker` draws the picture again: a phone photo is turned upright first, and the hidden data in the file (such as
+  where a photo was taken) is gone. An animation keeps only its first frame.
+- More than 50 million pixels is refused before unpacking, large pictures are read with fewer pixels, and it happens one
+  picture at a time: unpacking must not use up the server's memory.
+- **Library:** TwelveMonkeys ImageIO (BSD licence, pure Java), because Java can't read WebP. Its JPEG reader also tells how
+  a photo was held. For WebP it doesn't: a WebP that relies on such a note is stored sideways. That is rare, because
+  phones save photos as JPEG.
+
 ## Alternatives considered
 
 - **Files on a volume / object storage (S3, MinIO).** The usual choice at scale. Rejected because it
@@ -30,7 +42,7 @@ character and its image.
 
 ## Consequences
 
-- Database backups grow with the images. Acceptable at this scale. Watch it if extends become very
+- Database backups grow with the images: with shrinking, an estimated 30 to 60 MB for 300 photos. Acceptable at this scale. Watch it if extends become very
   frequent.
 - See the `@Lob` / `oid` pitfall in [ADR-003](./ADR-003-postgresql.md#consequences).
 - Uploads are user-controlled input (players create characters). Size limits, type checks and admin

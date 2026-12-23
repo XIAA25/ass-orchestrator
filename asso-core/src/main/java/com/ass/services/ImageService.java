@@ -37,12 +37,7 @@ public class ImageService {
      * @return the new image's id
      */
     public long create(byte[] data, int maxBytes) {
-        if (data.length == 0) {
-            throw new InvalidImageException("The file is empty");
-        }
-        if (data.length > maxBytes) {
-            throw new ImageTooLargeException(String.format("The image must be at most %d KB", maxBytes / 1024));
-        }
+        requireSize(data, maxBytes);
         return imageCoreRepository.create(ImageBuilder.builder()
                 .contentType(detectContentType(data))
                 .data(data)
@@ -56,6 +51,16 @@ public class ImageService {
 
     public void delete(long id) {
         imageCoreRepository.deleteById(id);
+    }
+
+    static void requireSize(byte[] data, int maxBytes) {
+        if (data.length == 0) {
+            throw new InvalidImageException("The file is empty");
+        }
+        if (data.length > maxBytes) {
+            throw new ImageTooLargeException(
+                    String.format("The image must be at most %d MB", maxBytes / (1024 * 1024)));
+        }
     }
 
     static String detectContentType(byte[] data) {

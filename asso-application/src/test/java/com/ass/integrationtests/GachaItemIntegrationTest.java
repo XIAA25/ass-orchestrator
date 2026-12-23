@@ -14,6 +14,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +26,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,8 +41,8 @@ class GachaItemIntegrationTest extends AbstractIntegrationTest {
 
     private static final String RARITIES = "/api/admin/gacha/rarities";
     private static final String ITEMS = "/api/admin/gacha/items";
-    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 1};
-    private static final byte[] OTHER_PNG = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 2};
+    private static final byte[] PNG = png(1000, 500);
+    private static final byte[] OTHER_PNG = png(300, 300);
 
     private Cookie admin;
     private String defaults;
@@ -220,13 +226,13 @@ class GachaItemIntegrationTest extends AbstractIntegrationTest {
         String oldUrl = JsonPath.read(body(items(rare)), "$[0].imageUrl");
         mockMvc.perform(get(oldUrl).cookie(admin))
                 .andExpect(status().isOk())
-                .andExpect(content().contentType("image/png"))
                 .andExpect(header().string("Cache-Control", containsString("private")))
-                .andExpect(content().bytes(PNG));
+                .andExpect(content().contentType("image/png"));
+        assertThat(widthOf(oldUrl)).isEqualTo(800);
 
         String newUrl = JsonPath.read(body(updateItem(kirby, "Kirby", "Pink", rare, OTHER_PNG)), "$.imageUrl");
         assertThat(newUrl).isNotEqualTo(oldUrl);
-        mockMvc.perform(get(newUrl).cookie(admin)).andExpect(content().bytes(OTHER_PNG));
+        assertThat(widthOf(newUrl)).isEqualTo(300);
         assertThat(count("image")).isEqualTo(1);
 
         mockMvc.perform(get(newUrl).cookie(playerAccessCookie())).andExpect(status().isForbidden());
@@ -245,6 +251,23 @@ class GachaItemIntegrationTest extends AbstractIntegrationTest {
         create("Yoshi", "Green", rare, PNG).andExpect(status().isForbidden());
         updateItem(kirby, "Mine", "Now", rare, null).andExpect(status().isForbidden());
         updateRarities(rarity(common, "Mine", 10_000)).andExpect(status().isForbidden());
+    }
+
+    private int widthOf(String imageUrl) throws Exception {
+        byte[] data = mockMvc.perform(get(imageUrl).cookie(admin))
+                .andReturn()
+                .getResponse()
+                .getContentAsByteArray();
+        return ImageIO.read(new ByteArrayInputStream(data)).getWidth();
+    }
+
+    private static byte[] png(int width, int height) {
+        try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            ImageIO.write(new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), "png", output);
+            return output.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private void refused(String detail, String... rarities) throws Exception {

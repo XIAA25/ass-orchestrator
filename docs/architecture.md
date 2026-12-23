@@ -178,6 +178,10 @@ the achievements, the currency and the meta-game switch. Two checks of the same 
 twice, and of two prestiges at the same moment the second finds a new run without unlocks and is refused. It never waits
 for the queues or the dinner.
 
+**The notice about new unlocks is read by polling** (`GET /api/achievements/unseen`, every 5 seconds from every open page), like
+the board. `achievement_unlock.seen_at` says which ones the player closed; ids are given out under the meta-game lock, so
+"seen up to this one" can't skip an unlock that is still being saved.
+
 **Secret achievements are left out by the feature module**, not by the controller or the dashboard:
 `AchievementProgressService` (a player's own page) and `LeaderboardService` (someone else's) return only a number for the
 ones the viewer does not have, so the details never reach a DTO.

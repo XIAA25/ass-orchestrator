@@ -8,6 +8,7 @@ import com.ass.domain.achievement.AchievementSettingsOverview;
 import com.ass.domain.achievement.LeaderboardEntry;
 import com.ass.domain.achievement.PlayerAchievements;
 import com.ass.domain.achievement.PlayerProfile;
+import com.ass.domain.achievement.UnseenUnlock;
 import com.ass.domain.user.User;
 import java.util.Collection;
 import java.util.List;
@@ -48,6 +49,12 @@ public interface AchievementFacade {
 
     /** Throws {@link com.ass.exceptions.MetaGameOffException} for a player without the meta-game. */
     PlayerAchievements getAchievements(long userId);
+
+    /** What the player unlocked and has not closed the notice of, newest first. Refused like {@link #getAchievements}. */
+    List<UnseenUnlock> listUnseenUnlocks(long userId);
+
+    /** The player closed the notice: this unlock of theirs and every earlier one are seen. Doing it again changes nothing. */
+    void markUnlocksSeen(long userId, long lastUnlockId);
 
     /**
      * Everyone with a permanent achievement or a prestige, most permanent achievements first, then most prestiges. Without

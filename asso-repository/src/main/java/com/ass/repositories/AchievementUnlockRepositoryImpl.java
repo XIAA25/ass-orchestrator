@@ -3,6 +3,7 @@ package com.ass.repositories;
 import com.ass.domain.achievement.AchievementUnlock;
 import com.ass.entitymappers.AchievementUnlockEntityMapper;
 import com.ass.genericrepositories.AchievementUnlockCoreRepository;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +37,18 @@ public class AchievementUnlockRepositoryImpl implements AchievementUnlockCoreRep
     public Map<Long, Integer> countPermanentPerPlayer() {
         return achievementUnlockRepository.countPermanentPerPlayer().stream()
                 .collect(Collectors.toMap(row -> (Long) row[0], row -> ((Long) row[1]).intValue()));
+    }
+
+    @Override
+    public List<AchievementUnlock> findUnseen(long userId) {
+        return achievementUnlockRepository.findUnseen(userId).stream()
+                .map(achievementUnlockEntityMapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    public void markSeen(long userId, long lastUnlockId, Instant seenAt) {
+        achievementUnlockRepository.markSeen(userId, lastUnlockId, seenAt);
     }
 
     @Override

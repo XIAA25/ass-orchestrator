@@ -2,6 +2,11 @@ package com.ass.dto;
 
 import io.soabase.recordbuilder.core.RecordBuilder;
 
-/** @param averageDuplicateReturn what a pull that is always a duplicate pays back; from the price on, pulls pay for themselves */
+/** @param averageDuplicateReturn what a pull that is always a duplicate pays back, without a prestige bonus */
 @RecordBuilder
-public record GachaSettingsDto(int pullPrice, int maxWaitingCreations, double averageDuplicateReturn) {}
+public record GachaSettingsDto(
+        int pullPrice,
+        int maxWaitingCreations,
+        int prestigeBonusPercent,
+        int maxBonusPrestiges,
+        double averageDuplicateReturn) {}

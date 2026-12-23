@@ -2,6 +2,7 @@ package com.ass.services;
 
 import com.ass.domain.currency.CurrencyTransaction;
 import com.ass.genericrepositories.CurrencyCoreRepository;
+import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -20,7 +21,7 @@ public class CurrencyService {
         currencyCoreRepository.saveAll(currencyTransactions);
     }
 
-    public long getBalance(long userId) {
+    public BigDecimal getBalance(long userId) {
         return currencyCoreRepository.sumAmounts(userId);
     }
 }

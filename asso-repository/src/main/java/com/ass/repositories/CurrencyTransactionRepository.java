@@ -1,6 +1,7 @@
 package com.ass.repositories;
 
 import com.ass.entities.CurrencyTransactionEntity;
+import java.math.BigDecimal;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -12,5 +13,5 @@ public interface CurrencyTransactionRepository extends JpaRepository<CurrencyTra
     Integer lockWithAdvisoryLock(@Param("key") long key);
 
     @Query("select coalesce(sum(t.amount), 0) from CurrencyTransactionEntity t where t.userId = :userId")
-    long sumAmounts(@Param("userId") long userId);
+    BigDecimal sumAmounts(@Param("userId") long userId);
 }

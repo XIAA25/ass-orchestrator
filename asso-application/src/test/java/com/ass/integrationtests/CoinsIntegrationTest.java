@@ -184,7 +184,7 @@ class CoinsIntegrationTest extends AbstractIntegrationTest {
     }
 
     private long balance() {
-        return currencyService.getBalance(playerId);
+        return currencyService.getBalance(playerId).longValueExact();
     }
 
     private int count(String table) {

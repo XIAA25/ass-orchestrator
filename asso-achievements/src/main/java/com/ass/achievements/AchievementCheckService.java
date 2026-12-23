@@ -15,6 +15,7 @@ import com.ass.genericrepositories.AchievementUnlockCoreRepository;
 import com.ass.genericrepositories.MetaGameCoreRepository;
 import com.ass.services.CurrencyService;
 import com.ass.services.UserService;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -92,7 +93,7 @@ public class AchievementCheckService {
         currencyService.pay(missing.stream()
                 .map(unlock -> CurrencyTransactionBuilder.builder()
                         .userId(unlock.userId())
-                        .amount(unlock.reward())
+                        .amount(BigDecimal.valueOf(unlock.reward()))
                         .reason(CurrencyTransactionReason.ACHIEVEMENT)
                         .build())
                 .toList());

@@ -24,4 +24,10 @@ public class GachaSettingsEntity extends BaseEntity {
 
     @Column(name = "max_waiting_creations", nullable = false)
     private int maxWaitingCreations;
+
+    @Column(name = "prestige_bonus_percent", nullable = false)
+    private int prestigeBonusPercent;
+
+    @Column(name = "max_bonus_prestiges", nullable = false)
+    private int maxBonusPrestiges;
 }

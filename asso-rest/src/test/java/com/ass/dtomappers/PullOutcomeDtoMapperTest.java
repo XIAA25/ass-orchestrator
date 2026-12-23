@@ -19,6 +19,7 @@ import com.ass.dto.PullDtoBuilder;
 import com.ass.dto.PullOutcomeDtoBuilder;
 import com.ass.dto.PulledItemDtoBuilder;
 import com.ass.dto.RarityProgressDtoBuilder;
+import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,7 +40,8 @@ class PullOutcomeDtoMapperTest {
             .build();
 
     private static final PlayerGacha GACHA = PlayerGachaBuilder.builder()
-            .balance(640)
+            .balance(new BigDecimal("640.40"))
+            .bonusPercent(1)
             .gachaSettings(GachaSettingsBuilder.builder()
                     .pullPrice(100)
                     .maxWaitingCreations(10)
@@ -61,7 +63,8 @@ class PullOutcomeDtoMapperTest {
             .build();
 
     private static final PlayerGachaDto GACHA_DTO = PlayerGachaDtoBuilder.builder()
-            .balance(640)
+            .balance(new BigDecimal("640.40"))
+            .bonusPercent(1)
             .pullPrice(100)
             .maxWaitingCreations(10)
             .rarities(List.of(RarityProgressDtoBuilder.builder()
@@ -90,7 +93,7 @@ class PullOutcomeDtoMapperTest {
                                         .kind(PullKind.DUPLICATE)
                                         .rarityId(3)
                                         .item(KIRBY)
-                                        .coins(40)
+                                        .coins(new BigDecimal("40.40"))
                                         .build(),
                                 PullBuilder.builder()
                                         .kind(PullKind.CREATION)
@@ -111,7 +114,7 @@ class PullOutcomeDtoMapperTest {
                                                 .imageUrl("/api/gacha/items/7/image?version=12")
                                                 .author("alice")
                                                 .build())
-                                        .coins(40)
+                                        .coins(new BigDecimal("40.40"))
                                         .build(),
                                 PullDtoBuilder.builder()
                                         .kind(PullKind.CREATION)

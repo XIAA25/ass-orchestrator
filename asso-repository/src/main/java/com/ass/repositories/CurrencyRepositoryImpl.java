@@ -3,6 +3,7 @@ package com.ass.repositories;
 import com.ass.domain.currency.CurrencyTransaction;
 import com.ass.entitymappers.CurrencyTransactionEntityMapper;
 import com.ass.genericrepositories.CurrencyCoreRepository;
+import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
@@ -24,7 +25,7 @@ public class CurrencyRepositoryImpl implements CurrencyCoreRepository {
     }
 
     @Override
-    public long sumAmounts(long userId) {
+    public BigDecimal sumAmounts(long userId) {
         return currencyTransactionRepository.sumAmounts(userId);
     }
 }

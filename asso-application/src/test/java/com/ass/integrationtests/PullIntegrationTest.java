@@ -108,7 +108,7 @@ class PullIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.gacha.rarities[2].items").value(1))
                 .andExpect(jsonPath("$.gacha.rarities[2].owned").value(0));
 
-        assertThat(currencyService.getBalance(playerId)).isEqualTo(1000 - 300 + 2 * duplicateCoins());
+        assertThat(balance()).isEqualTo(1000 - 300 + 2 * duplicateCoins());
         mockMvc.perform(get("/api/gacha/items").cookie(player))
                 .andExpect(jsonPath("$[*].id", contains((int) kirby)))
                 .andExpect(jsonPath("$[0].description").value("Something"));
@@ -124,7 +124,7 @@ class PullIntegrationTest extends AbstractIntegrationTest {
             pull(count).andExpect(status().isBadRequest());
         }
 
-        assertThat(currencyService.getBalance(playerId)).isEqualTo(250);
+        assertThat(balance()).isEqualTo(250);
         assertThat(count("gacha_waiting_creation")).isZero();
     }
 
@@ -141,7 +141,9 @@ class PullIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.detail")
                         .value("You have 21 creations waiting. You can pull again when you have fewer than 10"));
 
-        settings("{\"pullPrice\": 50, \"maxWaitingCreations\": 22}").andExpect(status().isOk());
+        settings(
+                        "{\"pullPrice\": 50, \"maxWaitingCreations\": 22, \"prestigeBonusPercent\": 1, \"maxBonusPrestiges\": 200}")
+                .andExpect(status().isOk());
         pull(1).andExpect(status().isOk()).andExpect(jsonPath("$.gacha.balance").value(100_000 - 2100 - 50));
     }
 
@@ -167,7 +169,7 @@ class PullIntegrationTest extends AbstractIntegrationTest {
                 common);
 
         assertThat(statuses).containsExactlyInAnyOrder(200, 409, 409, 409, 409, 409, 409, 409);
-        assertThat(currencyService.getBalance(playerId)).isZero();
+        assertThat(balance()).isZero();
         assertThat(count("gacha_owned_item")).isEqualTo(1);
     }
 
@@ -181,12 +183,12 @@ class PullIntegrationTest extends AbstractIntegrationTest {
         String outcome = body(pull(1000).andExpect(status().isOk()));
 
         List<String> kinds = JsonPath.read(outcome, "$.pulls[*].kind");
-        List<Integer> sold = JsonPath.read(outcome, "$.pulls[*].coins");
+        List<Number> sold = JsonPath.read(outcome, "$.pulls[*].coins");
         assertThat(kinds).hasSize(1000);
         assertThat(kinds.stream().filter("NEW_ITEM"::equals)).hasSize(count("gacha_owned_item"));
         assertThat(kinds.stream().filter("CREATION"::equals)).hasSize(count("gacha_waiting_creation"));
-        assertThat(currencyService.getBalance(playerId))
-                .isEqualTo(sold.stream().mapToInt(Integer::intValue).sum());
+        assertThat(balance())
+                .isEqualTo(sold.stream().mapToLong(Number::longValue).sum());
     }
 
     @Test
@@ -219,7 +221,7 @@ class PullIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(get("/api/gacha/items").cookie(player))
                 .andExpect(jsonPath("$").isEmpty());
         gacha().andExpect(jsonPath("$.rarities[0].owned").value(0));
-        assertThat(currencyService.getBalance(playerId)).isZero();
+        assertThat(balance()).isZero();
     }
 
     @Test
@@ -241,20 +243,70 @@ class PullIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void theAdminChangesTheSettings() throws Exception {
-        settings("{\"pullPrice\": 250, \"maxWaitingCreations\": 5}")
+        settings(
+                        "{\"pullPrice\": 250, \"maxWaitingCreations\": 5, \"prestigeBonusPercent\": 2, \"maxBonusPrestiges\": 50}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pullPrice").value(250))
+                .andExpect(jsonPath("$.prestigeBonusPercent").value(2))
+                .andExpect(jsonPath("$.maxBonusPrestiges").value(50))
                 .andExpect(jsonPath("$.averageDuplicateReturn").value(averageDuplicateReturn()));
         gacha().andExpect(jsonPath("$.pullPrice").value(250))
                 .andExpect(jsonPath("$.maxWaitingCreations").value(5));
 
-        settings("{\"pullPrice\": 0, \"maxWaitingCreations\": 5}")
+        settings(
+                        "{\"pullPrice\": 0, \"maxWaitingCreations\": 5, \"prestigeBonusPercent\": 2, \"maxBonusPrestiges\": 50}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("The price of a pull must be between 1 and 1000000"));
-        settings("{\"pullPrice\": 100, \"maxWaitingCreations\": 1001}").andExpect(status().isBadRequest());
+        settings(
+                        "{\"pullPrice\": 100, \"maxWaitingCreations\": 1001, \"prestigeBonusPercent\": 2, \"maxBonusPrestiges\": 50}")
+                .andExpect(status().isBadRequest());
         settings("{\"pullPrice\": 100}").andExpect(status().isBadRequest());
+        for (String bonus : new String[] {
+            "-1, \"maxBonusPrestiges\": 1",
+            "101, \"maxBonusPrestiges\": 1",
+            "1, \"maxBonusPrestiges\": -1",
+            "1, \"maxBonusPrestiges\": 1001"
+        }) {
+            settings("{\"pullPrice\": 1, \"maxWaitingCreations\": 5, \"prestigeBonusPercent\": " + bonus + "}")
+                    .andExpect(status().isBadRequest());
+        }
         admin = player;
-        settings("{\"pullPrice\": 1, \"maxWaitingCreations\": 5}").andExpect(status().isForbidden());
+        settings(
+                        "{\"pullPrice\": 1, \"maxWaitingCreations\": 5, \"prestigeBonusPercent\": 2, \"maxBonusPrestiges\": 50}")
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void prestigesRaiseWhatDuplicatesPayWithDecimals() throws Exception {
+        onlyPull(common);
+        item("Kirby", common);
+        coins(200);
+        prestiges(1);
+
+        // 200 - 200, and 5 coins with 1% on top.
+        pull(2).andExpect(status().isOk())
+                .andExpect(jsonPath("$.pulls[1].coins").value(5.05))
+                .andExpect(jsonPath("$.gacha.balance").value(5.05))
+                .andExpect(jsonPath("$.gacha.bonusPercent").value(1));
+        mockMvc.perform(get("/api/achievements").cookie(player))
+                .andExpect(jsonPath("$.balance").value(5.05));
+
+        // 99.05 is not enough for a pull of 100, 100.05 is.
+        coins(94);
+        pull(1).andExpect(status().isConflict()).andExpect(jsonPath("$.detail").value("You can't afford a pull now"));
+        coins(1);
+        pull(1).andExpect(status().isOk()).andExpect(jsonPath("$.gacha.balance").value(5.1));
+    }
+
+    @Test
+    void prestigesPastTheMaximumAddNoBonus() throws Exception {
+        settings("{\"pullPrice\": 100, \"maxWaitingCreations\": 10, \"prestigeBonusPercent\": 10,"
+                        + " \"maxBonusPrestiges\": 2}")
+                .andExpect(status().isOk());
+        prestiges(2);
+        gacha().andExpect(jsonPath("$.bonusPercent").value(20));
+        prestiges(1);
+        gacha().andExpect(jsonPath("$.bonusPercent").value(20));
     }
 
     @Test
@@ -535,6 +587,18 @@ class PullIntegrationTest extends AbstractIntegrationTest {
 
     private int duplicateCoins() {
         return (int) defaults.get(0).get("duplicate_coins");
+    }
+
+    /** Whole, as in every test without a prestige. */
+    private long balance() {
+        return currencyService.getBalance(playerId).longValueExact();
+    }
+
+    private void prestiges(int times) {
+        for (int index = 0; index < times; index++) {
+            jdbcTemplate.update(
+                    "INSERT INTO achievement_prestige (user_id, reward, prestiged_at) VALUES (?, 0, now())", playerId);
+        }
     }
 
     private double averageDuplicateReturn() {

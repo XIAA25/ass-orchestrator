@@ -10,6 +10,7 @@ import com.ass.genericrepositories.ActivityCoreRepository;
 import com.ass.genericrepositories.QueueSettingsCoreRepository;
 import com.ass.services.CurrencyService;
 import com.ass.services.UserService;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -54,7 +55,7 @@ public class CycleCoinsService {
             if (coins > 0 && participantIds.contains(play.userId())) {
                 payments.add(CurrencyTransactionBuilder.builder()
                         .userId(play.userId())
-                        .amount(coins)
+                        .amount(BigDecimal.valueOf(coins))
                         .reason(CurrencyTransactionReason.CYCLE)
                         .build());
             }

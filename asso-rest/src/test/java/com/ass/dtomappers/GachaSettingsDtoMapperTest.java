@@ -18,6 +18,8 @@ class GachaSettingsDtoMapperTest {
     private static final GachaSettings SETTINGS = GachaSettingsBuilder.builder()
             .pullPrice(100)
             .maxWaitingCreations(10)
+            .prestigeBonusPercent(1)
+            .maxBonusPrestiges(200)
             .build();
 
     @InjectMocks
@@ -33,6 +35,8 @@ class GachaSettingsDtoMapperTest {
                 .isEqualTo(GachaSettingsDtoBuilder.builder()
                         .pullPrice(100)
                         .maxWaitingCreations(10)
+                        .prestigeBonusPercent(1)
+                        .maxBonusPrestiges(200)
                         .averageDuplicateReturn(37.6)
                         .build());
     }
@@ -42,6 +46,8 @@ class GachaSettingsDtoMapperTest {
         assertThat(gachaSettingsDtoMapper.toDomain(UpdateGachaSettingsRequestDtoBuilder.builder()
                         .pullPrice(100)
                         .maxWaitingCreations(10)
+                        .prestigeBonusPercent(1)
+                        .maxBonusPrestiges(200)
                         .build()))
                 .usingRecursiveComparison()
                 .isEqualTo(SETTINGS);

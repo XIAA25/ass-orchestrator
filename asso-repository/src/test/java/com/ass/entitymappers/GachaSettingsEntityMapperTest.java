@@ -21,6 +21,8 @@ class GachaSettingsEntityMapperTest {
         GachaSettings gachaSettings = GachaSettingsBuilder.builder()
                 .pullPrice(100)
                 .maxWaitingCreations(10)
+                .prestigeBonusPercent(1)
+                .maxBonusPrestiges(200)
                 .build();
         GachaSettingsEntity gachaSettingsEntity = new GachaSettingsEntity();
 

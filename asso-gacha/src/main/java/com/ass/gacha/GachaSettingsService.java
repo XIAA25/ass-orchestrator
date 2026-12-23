@@ -17,6 +17,8 @@ public class GachaSettingsService {
 
     static final int PULL_PRICE_MAX = 1_000_000;
     static final int MAX_WAITING_CREATIONS_MAX = 1000;
+    static final int PRESTIGE_BONUS_PERCENT_MAX = 100;
+    static final int MAX_BONUS_PRESTIGES_MAX = 1000;
 
     @Autowired
     private MetaGameCoreRepository metaGameCoreRepository;
@@ -35,9 +37,12 @@ public class GachaSettingsService {
     @Transactional
     public GachaSettingsOverview updateSettings(GachaSettings gachaSettings) {
         metaGameCoreRepository.lockMetaGame();
-        requireBetweenOneAnd(PULL_PRICE_MAX, gachaSettings.pullPrice(), "The price of a pull");
-        requireBetweenOneAnd(
-                MAX_WAITING_CREATIONS_MAX, gachaSettings.maxWaitingCreations(), "The limit on waiting creations");
+        requireBetween(1, PULL_PRICE_MAX, gachaSettings.pullPrice(), "The price of a pull");
+        requireBetween(
+                1, MAX_WAITING_CREATIONS_MAX, gachaSettings.maxWaitingCreations(), "The limit on waiting creations");
+        requireBetween(0, PRESTIGE_BONUS_PERCENT_MAX, gachaSettings.prestigeBonusPercent(), "The bonus per prestige");
+        requireBetween(
+                0, MAX_BONUS_PRESTIGES_MAX, gachaSettings.maxBonusPrestiges(), "The number of prestiges that count");
         return overview(gachaSettingsCoreRepository.save(gachaSettings));
     }
 
@@ -51,9 +56,10 @@ public class GachaSettingsService {
                 .build();
     }
 
-    private static void requireBetweenOneAnd(int maximum, int value, String what) {
-        if (value < 1 || value > maximum) {
-            throw new InvalidGachaSettingsException(String.format("%s must be between 1 and %d", what, maximum));
+    private static void requireBetween(int minimum, int maximum, int value, String what) {
+        if (value < minimum || value > maximum) {
+            throw new InvalidGachaSettingsException(
+                    String.format("%s must be between %d and %d", what, minimum, maximum));
         }
     }
 }

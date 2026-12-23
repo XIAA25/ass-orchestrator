@@ -9,11 +9,14 @@ import com.ass.domain.gacha.Pull;
 import com.ass.domain.gacha.PullKind;
 import com.ass.domain.gacha.Rarity;
 import com.ass.domain.gacha.RarityBuilder;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class GachaMachineTest {
 
@@ -43,8 +46,17 @@ class GachaMachineTest {
         assertThat(pulls(gachaMachine, 5)).allSatisfy(pull -> {
             assertThat(pull.kind()).isEqualTo(PullKind.DUPLICATE);
             assertThat(pull.item()).isEqualTo(KIRBY);
-            assertThat(pull.coins()).isEqualTo(5);
+            assertThat(pull.coins()).isEqualByComparingTo("5");
         });
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0, 5.00", "1, 5.05", "10, 5.50", "200, 15.00"})
+    void theBonusIsExactToTheHundredth(int bonusPercent, String coins) {
+        GachaMachine gachaMachine = new GachaMachine(
+                List.of(rarity(1, 10_000, 0)), List.of(KIRBY), Set.of(1L), Set.of(1L), bonusPercent, random);
+
+        assertThat(gachaMachine.pull().coins()).isEqualTo(new BigDecimal(coins));
     }
 
     @Test
@@ -101,7 +113,7 @@ class GachaMachineTest {
 
     private GachaMachine machine(
             List<Rarity> rarities, List<GachaItem> items, Set<Long> discoveredItemIds, Set<Long> ownedItemIds) {
-        return new GachaMachine(rarities, items, discoveredItemIds, ownedItemIds, random);
+        return new GachaMachine(rarities, items, discoveredItemIds, ownedItemIds, 0, random);
     }
 
     private static Rarity rarity(long id, int pullChance, int maxCreationChance) {

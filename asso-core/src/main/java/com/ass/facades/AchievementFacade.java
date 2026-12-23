@@ -8,6 +8,7 @@ import com.ass.domain.achievement.AchievementSettingsOverview;
 import com.ass.domain.achievement.LeaderboardEntry;
 import com.ass.domain.achievement.PlayerAchievements;
 import com.ass.domain.achievement.PlayerProfile;
+import com.ass.domain.user.User;
 import java.util.Collection;
 import java.util.List;
 
@@ -28,6 +29,16 @@ public interface AchievementFacade {
 
     /** What creating (null id) or updating the rule would unlock. Changes nothing; refuses what saving would refuse. */
     AchievementPreview previewRule(AchievementRule achievementRule);
+
+    /**
+     * Who can still be given this achievement, sorted by username: players with the meta-game who don't have it and are
+     * not banned. Throws {@link com.ass.exceptions.AchievementNotGivableException} for one that is off, or that players
+     * unlock themselves.
+     */
+    List<User> listCandidates(long ruleId);
+
+    /** Gives it to one of the {@link #listCandidates} and pays them; anyone else is refused. It can't be undone. */
+    void giveAchievement(long ruleId, long userId);
 
     /**
      * Unlocks and pays what these players reached and do not have yet, leaving out those without the meta-game. Doing it

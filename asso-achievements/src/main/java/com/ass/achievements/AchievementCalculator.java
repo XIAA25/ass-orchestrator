@@ -25,7 +25,7 @@ final class AchievementCalculator {
      *
      * @param plays one row per activity they have cycles on
      */
-    record Totals(List<CycleTotals> plays, int timesPrestiged) {}
+    record Totals(List<CycleTotals> plays, int firstDinnerVotes, int timesPrestiged) {}
 
     /** @param reward what the level pays now */
     record ReachedAchievement(Achievement achievement, int reward) {}
@@ -41,7 +41,10 @@ final class AchievementCalculator {
             case TOTAL_HOURS ->
                 counted.stream().mapToLong(CycleTotals::playedSeconds).sum() / SECONDS_PER_HOUR;
             case DIFFERENT_ACTIVITIES -> counted.size();
+            case FIRST_DINNER_VOTER -> totals.firstDinnerVotes();
             case TIMES_PRESTIGED -> totals.timesPrestiged();
+            // Never reached, so a check never unlocks it.
+            case GIVEN_BY_ADMIN -> 0;
         };
     }
 

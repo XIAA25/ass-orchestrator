@@ -3,6 +3,7 @@ package com.ass.genericrepositories;
 import com.ass.domain.dinner.DinnerOption;
 import com.ass.domain.dinner.DinnerPoll;
 import com.ass.domain.dinner.DinnerResponse;
+import com.ass.domain.dinner.FirstDinnerVote;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +20,9 @@ public interface DinnerCoreRepository {
 
     /** Inserts a new poll (null id) or updates an existing one. */
     DinnerPoll savePoll(DinnerPoll dinnerPoll);
+
+    /** Every poll in which one of these users voted first. */
+    List<FirstDinnerVote> findFirstVotes(Collection<Long> userIds);
 
     void createOptions(long pollId, Collection<Long> restaurantIds);
 

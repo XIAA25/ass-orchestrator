@@ -132,6 +132,8 @@ Rules:
   the queue lock or breaks a "done". A failed check is logged and **made up for later**: it reads the recorded plays, so
   the player's next cycle, or the next start, finds the same ones. Everyone is checked once at startup, for a check the
   last shutdown cut off.
+- **`FirstDinnerVoteCast`** (published by `DinnerService.vote` with the first vote of a poll; `asso-achievements` checks that
+  player): the same phase as `CyclesCompleted`, and made up for in the same way: the poll remembers its first voter.
 - **The currency belongs to core**: achievements and gacha both write to it, and neither depends on the other. The
   balance is the sum of `currency_transaction`, whose rows are only added ([achievements A-D8](../../docs/product/achievements.md#a-d8--the-currency)).
 

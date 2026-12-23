@@ -8,6 +8,7 @@ import com.ass.domain.achievement.AchievementRuleBuilder;
 import com.ass.domain.achievement.AchievementRuleOverview;
 import com.ass.domain.achievement.AchievementRuleOverviewBuilder;
 import com.ass.domain.achievement.AchievementScope;
+import com.ass.domain.achievement.AchievementStatistic;
 import com.ass.exceptions.AchievementAlreadyUnlockedException;
 import com.ass.exceptions.AchievementRuleNotFoundException;
 import com.ass.exceptions.InvalidAchievementRuleException;
@@ -90,6 +91,11 @@ public class AchievementRuleService {
         }
         if (achievementRule.secret() && achievementRule.resetsAfterPrestige()) {
             throw new InvalidAchievementRuleException("Only a permanent achievement can be secret");
+        }
+        if (achievementRule.statistic() == AchievementStatistic.GIVEN_BY_ADMIN
+                && (achievementRule.levels().size() != 1
+                        || achievementRule.levels().getFirst().threshold() != 1)) {
+            throw new InvalidAchievementRuleException("An achievement you give by hand has one level, which reaches 1");
         }
         AchievementRule valid = AchievementRuleBuilder.builder(achievementRule)
                 .name(validName(achievementRule.name()))

@@ -3,9 +3,12 @@ package com.ass.controllers;
 import com.ass.dto.AchievementPreviewDto;
 import com.ass.dto.AchievementRuleDto;
 import com.ass.dto.CreateAchievementRuleRequestDto;
+import com.ass.dto.GiveAchievementRequestDto;
 import com.ass.dto.UpdateAchievementRuleRequestDto;
+import com.ass.dto.UserDto;
 import com.ass.dtomappers.AchievementPreviewDtoMapper;
 import com.ass.dtomappers.AchievementRuleDtoMapper;
+import com.ass.dtomappers.UserDtoMapper;
 import com.ass.facades.AchievementFacade;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,7 +29,9 @@ import org.springframework.web.bind.annotation.RestController;
 // There is deliberately no DELETE: achievements are switched off, never deleted.
 @RestController
 @RequestMapping("/api/admin/achievements")
-@Tag(name = "Achievements (admin)", description = "Write the achievements, and switch them on or off")
+@Tag(
+        name = "Achievements (admin)",
+        description = "Write the achievements, switch them on or off, and give the ones without a statistic")
 public class AdminAchievementController {
 
     @Autowired
@@ -37,6 +42,9 @@ public class AdminAchievementController {
 
     @Autowired
     private AchievementPreviewDtoMapper achievementPreviewDtoMapper;
+
+    @Autowired
+    private UserDtoMapper userDtoMapper;
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
@@ -65,6 +73,24 @@ public class AdminAchievementController {
             @Valid @RequestBody UpdateAchievementRuleRequestDto updateAchievementRuleRequestDto) {
         return achievementRuleDtoMapper.toDto(
                 achievementFacade.updateRule(achievementRuleDtoMapper.toDomain(id, updateAchievementRuleRequestDto)));
+    }
+
+    @GetMapping("/{id}/candidates")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Who can still be given this achievement by hand, sorted by username")
+    public List<UserDto> listCandidates(@PathVariable long id) {
+        return achievementFacade.listCandidates(id).stream()
+                .map(userDtoMapper::toDto)
+                .toList();
+    }
+
+    @PostMapping("/{id}/give")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Give this achievement to a player and pay them. Can't be undone; 409 if they have it already")
+    public void giveAchievement(
+            @PathVariable long id, @Valid @RequestBody GiveAchievementRequestDto giveAchievementRequestDto) {
+        achievementFacade.giveAchievement(id, giveAchievementRequestDto.userId());
     }
 
     // POST only because the rule travels in the body: a preview changes nothing.

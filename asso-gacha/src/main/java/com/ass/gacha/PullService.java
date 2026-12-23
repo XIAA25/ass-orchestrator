@@ -22,6 +22,7 @@ import com.ass.exceptions.InvalidPullException;
 import com.ass.exceptions.MetaGameOffException;
 import com.ass.exceptions.NoCreationWaitingException;
 import com.ass.exceptions.TooManyCreationsWaitingException;
+import com.ass.genericrepositories.FreePullCoreRepository;
 import com.ass.genericrepositories.GachaItemCoreRepository;
 import com.ass.genericrepositories.GachaSettingsCoreRepository;
 import com.ass.genericrepositories.MetaGameCoreRepository;
@@ -65,6 +66,9 @@ public class PullService {
     private WaitingCreationCoreRepository waitingCreationCoreRepository;
 
     @Autowired
+    private FreePullCoreRepository freePullCoreRepository;
+
+    @Autowired
     private GachaItemService gachaItemService;
 
     @Autowired
@@ -101,7 +105,7 @@ public class PullService {
         return gachaItemService.getItemImage(itemId);
     }
 
-    /** All or nothing, and under the lock: two requests at the same moment can't spend the same coins. */
+    /** All or nothing, and under the lock: two requests at the same moment can't spend the same coins or free pulls. */
     @Transactional
     public PullOutcome pull(long userId, int count) {
         metaGameCoreRepository.lockMetaGame();
@@ -116,7 +120,8 @@ public class PullService {
         if (waiting >= gachaSettings.maxWaitingCreations()) {
             throw new TooManyCreationsWaitingException(waiting, gachaSettings.maxWaitingCreations());
         }
-        long affordable = currencyService.getBalance(userId) / gachaSettings.pullPrice();
+        int freePulls = freePullCoreRepository.count(userId);
+        long affordable = freePulls + currencyService.getBalance(userId) / gachaSettings.pullPrice();
         if (count > affordable) {
             throw new CannotAffordPullsException(affordable);
         }
@@ -131,7 +136,8 @@ public class PullService {
         for (int index = 0; index < count; index++) {
             pulls.add(gachaMachine.pull());
         }
-        store(userId, count * gachaSettings.pullPrice(), pulls);
+        int usedFreePulls = Math.min(count, freePulls);
+        store(userId, usedFreePulls, (count - usedFreePulls) * gachaSettings.pullPrice(), pulls);
         return PullOutcomeBuilder.builder()
                 .pulls(pulls)
                 .playerGacha(gachaOf(userId))
@@ -160,9 +166,14 @@ public class PullService {
         return gachaItemService.isNameTaken(name);
     }
 
-    private void store(long userId, int price, List<Pull> pulls) {
+    private void store(long userId, int usedFreePulls, int price, List<Pull> pulls) {
+        if (usedFreePulls > 0) {
+            freePullCoreRepository.add(userId, -usedFreePulls);
+        }
         List<CurrencyTransaction> currencyTransactions = new ArrayList<>();
-        currencyTransactions.add(transaction(userId, -price, CurrencyTransactionReason.PULL));
+        if (price > 0) {
+            currencyTransactions.add(transaction(userId, -price, CurrencyTransactionReason.PULL));
+        }
         int duplicateCoins = pulls.stream().mapToInt(Pull::coins).sum();
         if (duplicateCoins > 0) {
             currencyTransactions.add(transaction(userId, duplicateCoins, CurrencyTransactionReason.DUPLICATE));
@@ -198,6 +209,7 @@ public class PullService {
         Map<Long, Integer> waitingCreations = waitingCreationCoreRepository.countByRarityId(userId);
         return PlayerGachaBuilder.builder()
                 .balance(currencyService.getBalance(userId))
+                .freePulls(freePullCoreRepository.count(userId))
                 .gachaSettings(gachaSettingsCoreRepository.find())
                 .rarities(rarityCoreRepository.findAll().stream()
                         .map(rarity -> RarityProgressBuilder.builder()
@@ -210,7 +222,7 @@ public class PullService {
                 .build();
     }
 
-    private void requireParticipant(long userId) {
+    public void requireParticipant(long userId) {
         if (!userService.findById(userId).map(User::metaGameOptIn).orElse(false)) {
             throw new MetaGameOffException();
         }

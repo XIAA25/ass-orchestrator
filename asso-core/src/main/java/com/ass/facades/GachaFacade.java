@@ -3,6 +3,7 @@ package com.ass.facades;
 import com.ass.domain.gacha.GachaItem;
 import com.ass.domain.gacha.GachaSettings;
 import com.ass.domain.gacha.GachaSettingsOverview;
+import com.ass.domain.gacha.Gift;
 import com.ass.domain.gacha.OwnedItem;
 import com.ass.domain.gacha.PlayerGacha;
 import com.ass.domain.gacha.PullOutcome;
@@ -50,7 +51,7 @@ public interface GachaFacade {
     PlayerGacha getGacha(long userId);
 
     /**
-     * Pays for all of these pulls and does them, or none: {@link com.ass.exceptions.CannotAffordPullsException} without
+     * Pays for all of these pulls, free ones first, and does them, or none: {@link com.ass.exceptions.CannotAffordPullsException} without
      * the coins, {@link com.ass.exceptions.TooManyCreationsWaitingException} with a full bank.
      */
     PullOutcome pull(long userId, int count);
@@ -63,6 +64,23 @@ public interface GachaFacade {
 
     /** Whether an item in any rarity has this name, ignoring capitals and spaces around it. */
     boolean isItemNameTaken(long userId, String name);
+
+    /**
+     * From an admin, like the two below. It can't be taken back, and the player is told. Throws
+     * {@link com.ass.exceptions.GiftNotAllowedException} for one who is banned or has the meta-game off.
+     */
+    void giveCoins(long userId, int amount);
+
+    void giveFreePulls(long userId, int amount);
+
+    /** Also to a player with a full bank, who then can't pull until there is room. */
+    void giveCreations(long userId, long rarityId, int amount);
+
+    /** The gifts the player did not mark as seen yet, newest first. */
+    List<Gift> listUnseenGifts(long userId);
+
+    /** This one and every earlier one. */
+    void markGiftsSeen(long userId, long lastGiftId);
 
     /** The player's collection, the latest first. */
     List<OwnedItem> listOwnedItems(long userId);

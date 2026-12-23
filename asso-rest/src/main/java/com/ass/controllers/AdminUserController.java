@@ -2,13 +2,15 @@ package com.ass.controllers;
 
 import com.ass.domain.authentication.PasswordResetCode;
 import com.ass.dto.GiveCoinsRequestDto;
+import com.ass.dto.GiveCreationsRequestDto;
+import com.ass.dto.GiveFreePullsRequestDto;
 import com.ass.dto.PasswordResetCodeDto;
 import com.ass.dto.PasswordResetCodeDtoBuilder;
 import com.ass.dto.UserDto;
 import com.ass.dtomappers.UserDtoMapper;
+import com.ass.facades.GachaFacade;
 import com.ass.services.AuthenticationService;
 import com.ass.services.BanService;
-import com.ass.services.CurrencyService;
 import com.ass.services.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -40,7 +42,7 @@ public class AdminUserController {
     private BanService banService;
 
     @Autowired
-    private CurrencyService currencyService;
+    private GachaFacade gachaFacade;
 
     @Autowired
     private UserDtoMapper userDtoMapper;
@@ -75,7 +77,30 @@ public class AdminUserController {
             summary =
                     "Give a player some of the arcade's currency. Not while banned or with the meta-game off: 409. Can't be undone")
     public void giveCoins(@PathVariable long userId, @Valid @RequestBody GiveCoinsRequestDto giveCoinsRequestDto) {
-        currencyService.give(userId, giveCoinsRequestDto.amount());
+        gachaFacade.giveCoins(userId, giveCoinsRequestDto.amount());
+    }
+
+    @PostMapping("/{userId}/free-pulls")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(
+            summary = "Give a player free pulls. Not while banned or with the meta-game off: 409. Can't be undone",
+            description = "They are used before the player's own currency.")
+    public void giveFreePulls(
+            @PathVariable long userId, @Valid @RequestBody GiveFreePullsRequestDto giveFreePullsRequestDto) {
+        gachaFacade.giveFreePulls(userId, giveFreePullsRequestDto.amount());
+    }
+
+    @PostMapping("/{userId}/creations")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(
+            summary =
+                    "Let a player create items of a rarity. Not while banned or with the meta-game off: 409. Can't be undone",
+            description = "It may take them past the limit of waiting creations; then they can't pull until below it.")
+    public void giveCreations(
+            @PathVariable long userId, @Valid @RequestBody GiveCreationsRequestDto giveCreationsRequestDto) {
+        gachaFacade.giveCreations(userId, giveCreationsRequestDto.rarityId(), giveCreationsRequestDto.amount());
     }
 
     @PostMapping("/{userId}/password-reset-code")

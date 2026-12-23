@@ -15,12 +15,12 @@ import com.ass.exceptions.InvalidAchievementSettingsException;
 import com.ass.exceptions.InvalidActivityException;
 import com.ass.exceptions.InvalidActivityOrderException;
 import com.ass.exceptions.InvalidBrandingException;
-import com.ass.exceptions.InvalidCoinGiftException;
 import com.ass.exceptions.InvalidCredentialsException;
 import com.ass.exceptions.InvalidDinnerInputException;
 import com.ass.exceptions.InvalidDiscordUserIdException;
 import com.ass.exceptions.InvalidGachaItemException;
 import com.ass.exceptions.InvalidGachaSettingsException;
+import com.ass.exceptions.InvalidGiftException;
 import com.ass.exceptions.InvalidImageException;
 import com.ass.exceptions.InvalidPasswordException;
 import com.ass.exceptions.InvalidPasswordResetCodeException;
@@ -65,7 +65,7 @@ public class RestExceptionHandler {
         InvalidBrandingException.class,
         InvalidDinnerInputException.class,
         InvalidDiscordUserIdException.class,
-        InvalidCoinGiftException.class,
+        InvalidGiftException.class,
         InvalidGachaItemException.class,
         InvalidGachaSettingsException.class,
         InvalidPullException.class,

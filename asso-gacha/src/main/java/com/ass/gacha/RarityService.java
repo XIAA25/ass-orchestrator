@@ -7,6 +7,7 @@ import com.ass.domain.gacha.RarityOverviewBuilder;
 import com.ass.exceptions.InvalidRarityException;
 import com.ass.exceptions.RarityNotEmptyException;
 import com.ass.genericrepositories.GachaItemCoreRepository;
+import com.ass.genericrepositories.GiftCoreRepository;
 import com.ass.genericrepositories.MetaGameCoreRepository;
 import com.ass.genericrepositories.RarityCoreRepository;
 import com.ass.genericrepositories.WaitingCreationCoreRepository;
@@ -47,6 +48,9 @@ public class RarityService {
     @Autowired
     private WaitingCreationCoreRepository waitingCreationCoreRepository;
 
+    @Autowired
+    private GiftCoreRepository giftCoreRepository;
+
     @Transactional(readOnly = true)
     public List<RarityOverview> listRarities() {
         Map<Long, Integer> itemCounts = gachaItemCoreRepository.countByRarityId();
@@ -62,7 +66,7 @@ public class RarityService {
 
     /**
      * Under the lock, so no item can be added to a rarity while it is removed. The creations waiting for a removed rarity
-     * are lost.
+     * are lost, and so is the notice about creations of it that were given.
      */
     @Transactional
     public List<RarityOverview> updateRarities(List<Rarity> rarities) {
@@ -80,6 +84,7 @@ public class RarityService {
             }
         }
         waitingCreationCoreRepository.deleteByRarityIds(removedIds);
+        giftCoreRepository.deleteByRarityIds(removedIds);
         rarityCoreRepository.replaceAll(valid);
         return listRarities();
     }

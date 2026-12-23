@@ -8,6 +8,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.Formula;
 
 @Entity
 @Table(name = "gacha_item")
@@ -29,4 +30,11 @@ public class GachaItemEntity extends BaseEntity {
 
     @Column(name = "image_id", nullable = false)
     private long imageId;
+
+    @Column(name = "author_id")
+    private Long authorId;
+
+    // Only read, with the row: a new row has none until it is loaded again.
+    @Formula("(select u.username from app_user u where u.id = author_id)")
+    private String authorName;
 }

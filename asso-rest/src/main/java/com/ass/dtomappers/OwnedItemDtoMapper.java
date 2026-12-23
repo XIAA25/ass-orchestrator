@@ -18,6 +18,7 @@ public class OwnedItemDtoMapper {
                 .description(item.description())
                 .rarityId(item.rarityId())
                 .imageUrl(imageUrlOf(item))
+                .author(item.authorName())
                 .unlockedAt(ownedItem.unlockedAt())
                 .build();
     }

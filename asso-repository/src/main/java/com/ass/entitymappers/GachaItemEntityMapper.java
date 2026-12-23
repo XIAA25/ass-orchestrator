@@ -15,6 +15,8 @@ public class GachaItemEntityMapper {
                 .description(gachaItemEntity.getDescription())
                 .rarityId(gachaItemEntity.getRarityId())
                 .imageId(gachaItemEntity.getImageId())
+                .authorId(gachaItemEntity.getAuthorId())
+                .authorName(gachaItemEntity.getAuthorName())
                 .build();
     }
 
@@ -24,5 +26,6 @@ public class GachaItemEntityMapper {
         gachaItemEntity.setDescription(gachaItem.description());
         gachaItemEntity.setRarityId(gachaItem.rarityId());
         gachaItemEntity.setImageId(gachaItem.imageId());
+        gachaItemEntity.setAuthorId(gachaItem.authorId());
     }
 }

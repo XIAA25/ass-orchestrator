@@ -5,8 +5,10 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -14,6 +16,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.ass.services.CurrencyService;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -21,16 +25,20 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * Pulling, the collection and the settings (gacha spec, G-D2 to G-D5 and G-D9). Nothing is left to chance: one rarity gets
+ * Pulling, creating items, the collection and the settings (gacha spec, G-D2 to G-D5 and G-D9). Nothing is left to chance: one rarity gets
  * every pull. An empty one always gives a creation; one with items and no creation chance always gives an item.
  */
 class PullIntegrationTest extends AbstractIntegrationTest {
@@ -268,6 +276,112 @@ class PullIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
+    @Test
+    void aCreationBecomesAnItemOfItsAuthor() throws Exception {
+        onlyPull(rare);
+        coins(200);
+        pull(2).andExpect(status().isOk());
+
+        useCreation(player, " Kirby ", rare)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rarities[2].waitingCreations").value(1))
+                .andExpect(jsonPath("$.rarities[2].items").value(1))
+                .andExpect(jsonPath("$.rarities[2].owned").value(1));
+
+        String items = body(mockMvc.perform(get("/api/gacha/items").cookie(player))
+                .andExpect(jsonPath("$[0].name").value("Kirby"))
+                .andExpect(jsonPath("$[0].author").value("alice")));
+        mockMvc.perform(get((String) JsonPath.read(items, "$[0].imageUrl")).cookie(player))
+                .andExpect(status().isOk());
+
+        // The admin can change it, and the author stays.
+        mockMvc.perform(multipart(HttpMethod.PUT, "/api/admin/gacha/items/" + JsonPath.read(items, "$[0].id"))
+                        .param("name", "Kirby")
+                        .param("description", "Better words")
+                        .param("rarityId", String.valueOf(rare))
+                        .cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.author").value("alice"));
+        // One the admin added has none.
+        long yoshi = item("Yoshi", rare);
+        mockMvc.perform(get("/api/admin/gacha/rarities/" + rare + "/items").cookie(admin))
+                .andExpect(jsonPath("$[0].author").value("alice"))
+                .andExpect(jsonPath("$[1].id").value(yoshi))
+                .andExpect(jsonPath("$[1].author").isEmpty());
+    }
+
+    @Test
+    void withoutACreationOfThatRarityNothingIsStored() throws Exception {
+        onlyPull(rare);
+        coins(100);
+        pull(1).andExpect(status().isOk());
+
+        useCreation(player, "Kirby", common)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("You have no creation of this rarity waiting"));
+        useCreation(player, "Kirby", 999_999).andExpect(status().isNotFound());
+        useCreation(player, " ", rare).andExpect(status().isBadRequest());
+
+        assertThat(count("gacha_item")).isZero();
+        assertThat(count("image")).isZero();
+        assertThat(count("gacha_waiting_creation")).isEqualTo(1);
+    }
+
+    @Test
+    void aNameInUseIsToldAndRefusedAndKeepsTheCreation() throws Exception {
+        item("Kirby", common);
+        onlyPull(rare);
+        coins(100);
+        pull(1).andExpect(status().isOk());
+
+        nameCheck(" kIRBY ")
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"taken\":true}", JsonCompareMode.STRICT));
+        nameCheck("Yoshi").andExpect(jsonPath("$.taken").value(false));
+        useCreation(player, "KIRBY", rare).andExpect(status().isConflict());
+
+        assertThat(count("gacha_waiting_creation")).isEqualTo(1);
+        assertThat(count("gacha_item")).isEqualTo(1);
+    }
+
+    @Test
+    void oneCreationMakesOneItemEvenAtTheSameMoment() throws Exception {
+        onlyPull(rare);
+        coins(100);
+        pull(1).andExpect(status().isOk());
+        List<Callable<Integer>> requests = new ArrayList<>();
+        for (int index = 0; index < 6; index++) {
+            String name = "Item " + index;
+            requests.add(() ->
+                    useCreation(player, name, rare).andReturn().getResponse().getStatus());
+        }
+        List<Integer> statuses = new ArrayList<>();
+        try (ExecutorService executorService = Executors.newFixedThreadPool(requests.size())) {
+            for (Future<Integer> response : executorService.invokeAll(requests)) {
+                statuses.add(response.get());
+            }
+        }
+
+        assertThat(statuses).containsExactlyInAnyOrder(201, 409, 409, 409, 409, 409);
+        assertThat(count("gacha_item")).isEqualTo(1);
+        assertThat(count("gacha_owned_item")).isEqualTo(1);
+        assertThat(count("image")).isEqualTo(1);
+    }
+
+    @Test
+    void withoutTheMetaGameACreationWaits() throws Exception {
+        onlyPull(rare);
+        coins(100);
+        pull(1).andExpect(status().isOk());
+
+        metaGame(false);
+        useCreation(player, "Kirby", rare).andExpect(status().isConflict());
+        nameCheck("Kirby").andExpect(status().isConflict());
+
+        metaGame(true);
+        useCreation(player, "Kirby", rare).andExpect(status().isCreated());
+    }
+
     /** Puts a removed rarity back with its old id, for the other tests. */
     private void restore(Map<String, Object> row) {
         jdbcTemplate.update(
@@ -315,6 +429,22 @@ class PullIntegrationTest extends AbstractIntegrationTest {
                 name,
                 rarityId,
                 imageId);
+    }
+
+    private ResultActions useCreation(Cookie cookie, String name, long rarityId) throws Exception {
+        ByteArrayOutputStream image = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(20, 20, BufferedImage.TYPE_INT_RGB), "png", image);
+        return mockMvc.perform(multipart("/api/gacha/items")
+                .file(new MockMultipartFile("image", "image", "application/octet-stream", image.toByteArray()))
+                .param("name", name)
+                .param("description", "Something")
+                .param("rarityId", String.valueOf(rarityId))
+                .cookie(cookie));
+    }
+
+    private ResultActions nameCheck(String name) throws Exception {
+        return mockMvc.perform(
+                get("/api/gacha/items/name-check").param("name", name).cookie(player));
     }
 
     private void coins(int amount) {

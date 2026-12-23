@@ -23,6 +23,7 @@ class AdminItemDtoMapperTest {
                         .description("Eats everything")
                         .rarityId(3)
                         .imageId(12L)
+                        .authorName("alice")
                         .build()))
                 .isEqualTo(AdminItemDtoBuilder.builder()
                         .id(7)
@@ -30,6 +31,7 @@ class AdminItemDtoMapperTest {
                         .description("Eats everything")
                         .rarityId(3)
                         .imageUrl("/api/admin/gacha/items/7/image?version=12")
+                        .author("alice")
                         .build());
     }
 }

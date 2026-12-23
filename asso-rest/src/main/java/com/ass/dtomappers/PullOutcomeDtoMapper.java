@@ -41,6 +41,7 @@ public class PullOutcomeDtoMapper {
                 .name(item.name())
                 .description(item.description())
                 .imageUrl(OwnedItemDtoMapper.imageUrlOf(item))
+                .author(item.authorName())
                 .build();
     }
 }

@@ -24,9 +24,12 @@ class GachaItemEntityMapperTest {
                 .description("Eats everything")
                 .rarityId(3)
                 .imageId(12L)
+                .authorId(5L)
+                .authorName("alice")
                 .build();
         GachaItemEntity gachaItemEntity = new GachaItemEntity();
         gachaItemEntity.setId(7L);
+        gachaItemEntity.setAuthorName("alice");
 
         gachaItemEntityMapper.copyToEntity(gachaItem, gachaItemEntity);
 

@@ -28,6 +28,7 @@ class OwnedItemDtoMapperTest {
                                 .description("Pink")
                                 .rarityId(3)
                                 .imageId(12L)
+                                .authorName("alice")
                                 .build())
                         .unlockedAt(UNLOCKED_AT)
                         .build()))
@@ -38,6 +39,7 @@ class OwnedItemDtoMapperTest {
                         .description("Pink")
                         .rarityId(3)
                         .imageUrl("/api/gacha/items/7/image?version=12")
+                        .author("alice")
                         .unlockedAt(UNLOCKED_AT)
                         .build());
     }

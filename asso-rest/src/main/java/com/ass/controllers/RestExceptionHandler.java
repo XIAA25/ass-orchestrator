@@ -30,6 +30,7 @@ import com.ass.exceptions.InvalidRarityException;
 import com.ass.exceptions.InvalidTokenException;
 import com.ass.exceptions.InvalidUsernameException;
 import com.ass.exceptions.MetaGameOffException;
+import com.ass.exceptions.NoCreationWaitingException;
 import com.ass.exceptions.NotFoundException;
 import com.ass.exceptions.PrestigeNotAvailableException;
 import com.ass.exceptions.QueueActionNotAllowedException;
@@ -94,6 +95,7 @@ public class RestExceptionHandler {
         RarityNotEmptyException.class,
         CannotAffordPullsException.class,
         TooManyCreationsWaitingException.class,
+        NoCreationWaitingException.class,
         GiftNotAllowedException.class,
         MetaGameOffException.class,
         PrestigeNotAvailableException.class,

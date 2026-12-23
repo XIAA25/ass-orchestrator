@@ -1,7 +1,10 @@
 package com.ass.controllers;
 
 import com.ass.contextholder.CurrentUserContextHolder;
+import com.ass.domain.gacha.GachaItemBuilder;
 import com.ass.domain.image.Image;
+import com.ass.dto.ItemNameCheckDto;
+import com.ass.dto.ItemNameCheckDtoBuilder;
 import com.ass.dto.OwnedItemDto;
 import com.ass.dto.PlayerGachaDto;
 import com.ass.dto.PullOutcomeDto;
@@ -13,10 +16,12 @@ import com.ass.facades.GachaFacade;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -25,7 +30,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/gacha")
@@ -70,6 +79,38 @@ public class GachaController {
         return gachaFacade.listOwnedItems(currentUserId()).stream()
                 .map(ownedItemDtoMapper::toDto)
                 .toList();
+    }
+
+    @PostMapping(path = "/items", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
+    @Operation(
+            summary = "Create an item with one of one's own waiting creations, and own it at once",
+            description =
+                    "Answers like GET /api/gacha. The image is a PNG, JPEG or WebP of at most 10 MB. 409 without a creation of that rarity, or when an item has that name already.")
+    public PlayerGachaDto useCreation(
+            @RequestParam String name,
+            @RequestParam String description,
+            @RequestParam long rarityId,
+            @RequestPart("image") MultipartFile image)
+            throws IOException {
+        return playerGachaDtoMapper.toDto(gachaFacade.useCreation(
+                currentUserId(),
+                GachaItemBuilder.builder()
+                        .name(name)
+                        .description(description)
+                        .rarityId(rarityId)
+                        .build(),
+                image.getBytes()));
+    }
+
+    @GetMapping("/items/name-check")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
+    @Operation(summary = "Whether an item in any rarity has this name, ignoring capitals and spaces around it")
+    public ItemNameCheckDto checkItemName(@RequestParam String name) {
+        return ItemNameCheckDtoBuilder.builder()
+                .taken(gachaFacade.isItemNameTaken(currentUserId(), name))
+                .build();
     }
 
     // "version" is not read: it only makes the address of a new image a new one, so browsers can keep each for good.

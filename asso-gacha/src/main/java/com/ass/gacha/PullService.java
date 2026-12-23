@@ -3,6 +3,8 @@ package com.ass.gacha;
 import com.ass.domain.currency.CurrencyTransaction;
 import com.ass.domain.currency.CurrencyTransactionBuilder;
 import com.ass.domain.currency.CurrencyTransactionReason;
+import com.ass.domain.gacha.GachaItem;
+import com.ass.domain.gacha.GachaItemBuilder;
 import com.ass.domain.gacha.GachaSettings;
 import com.ass.domain.gacha.OwnedItem;
 import com.ass.domain.gacha.PlayerGacha;
@@ -18,6 +20,7 @@ import com.ass.exceptions.CannotAffordPullsException;
 import com.ass.exceptions.GachaItemNotFoundException;
 import com.ass.exceptions.InvalidPullException;
 import com.ass.exceptions.MetaGameOffException;
+import com.ass.exceptions.NoCreationWaitingException;
 import com.ass.exceptions.TooManyCreationsWaitingException;
 import com.ass.genericrepositories.GachaItemCoreRepository;
 import com.ass.genericrepositories.GachaSettingsCoreRepository;
@@ -37,7 +40,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** A player's gacha: pulling, and what they have (gacha spec, G-D2 to G-D5 and G-D9). */
+/** A player's gacha: pulling, creating items, and what they have (gacha spec, G-D2 to G-D5 and G-D9). */
 @Service
 public class PullService {
 
@@ -133,6 +136,28 @@ public class PullService {
                 .pulls(pulls)
                 .playerGacha(gachaOf(userId))
                 .build();
+    }
+
+    /**
+     * All in one transaction: without a waiting creation, the item is not stored either. Storing it comes first, because
+     * that shrinks the image before it takes the lock.
+     */
+    @Transactional
+    public PlayerGacha useCreation(long userId, GachaItem gachaItem, byte[] image) {
+        requireParticipant(userId);
+        GachaItem created = gachaItemService.createItem(
+                GachaItemBuilder.builder(gachaItem).authorId(userId).build(), image);
+        if (!waitingCreationCoreRepository.removeOne(userId, created.rarityId())) {
+            throw new NoCreationWaitingException();
+        }
+        ownedItemCoreRepository.add(userId, List.of(created.id()), clock.instant());
+        return gachaOf(userId);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isItemNameTaken(long userId, String name) {
+        requireParticipant(userId);
+        return gachaItemService.isNameTaken(name);
     }
 
     private void store(long userId, int price, List<Pull> pulls) {

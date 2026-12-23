@@ -17,6 +17,7 @@ public class AdminItemDtoMapper {
                 .rarityId(gachaItem.rarityId())
                 .imageUrl(String.format(
                         "/api/admin/gacha/items/%d/image?version=%d", gachaItem.id(), gachaItem.imageId()))
+                .author(gachaItem.authorName())
                 .build();
     }
 }

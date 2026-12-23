@@ -11,4 +11,7 @@ public record AdminItemDto(
         long rarityId,
 
         @Schema(description = "Changes with every new image, so browsers can keep each one")
-        String imageUrl) {}
+        String imageUrl,
+
+        @Schema(description = "Who created it from a creation; null for one the admin added", nullable = true)
+        String author) {}

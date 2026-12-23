@@ -407,7 +407,8 @@ CREATE INDEX ix_gacha_item_image_id ON gacha_item (image_id);
   check-then-insert races when two registrations arrive at the same instant. The application still
   checks first, to return a clear error. The constraint is the safety net, and its violation is
   translated to the same domain exception. Any other `UNIQUE` needs its own recorded decision.
-  Recorded so far: usernames, and activity display names (both case-insensitive, decided 2026-12-21).
+  Recorded so far: usernames, activity display names (both case-insensitive, decided 2026-12-21), and gacha item names
+  (case-insensitive, decided 2026-12-23).
 - Table names follow the feature prefixes in [architecture → data ownership](./architecture.md#data-ownership).
 
 ### 15.4 Added for PostgreSQL

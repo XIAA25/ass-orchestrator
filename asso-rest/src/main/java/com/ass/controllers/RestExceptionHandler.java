@@ -6,6 +6,7 @@ import com.ass.exceptions.ActivityNameAlreadyTakenException;
 import com.ass.exceptions.AdminNotBannableException;
 import com.ass.exceptions.AdminPasswordNotChangeableException;
 import com.ass.exceptions.DinnerActionNotAllowedException;
+import com.ass.exceptions.GachaItemNameAlreadyTakenException;
 import com.ass.exceptions.GiftNotAllowedException;
 import com.ass.exceptions.ImageTooLargeException;
 import com.ass.exceptions.InvalidAchievementRuleException;
@@ -17,16 +18,19 @@ import com.ass.exceptions.InvalidCoinGiftException;
 import com.ass.exceptions.InvalidCredentialsException;
 import com.ass.exceptions.InvalidDinnerInputException;
 import com.ass.exceptions.InvalidDiscordUserIdException;
+import com.ass.exceptions.InvalidGachaItemException;
 import com.ass.exceptions.InvalidImageException;
 import com.ass.exceptions.InvalidPasswordException;
 import com.ass.exceptions.InvalidPasswordResetCodeException;
 import com.ass.exceptions.InvalidQueueSettingsException;
+import com.ass.exceptions.InvalidRarityException;
 import com.ass.exceptions.InvalidTokenException;
 import com.ass.exceptions.InvalidUsernameException;
 import com.ass.exceptions.MetaGameOffException;
 import com.ass.exceptions.NotFoundException;
 import com.ass.exceptions.PrestigeNotAvailableException;
 import com.ass.exceptions.QueueActionNotAllowedException;
+import com.ass.exceptions.RarityNotEmptyException;
 import com.ass.exceptions.RestaurantNameAlreadyTakenException;
 import com.ass.exceptions.UserBannedException;
 import com.ass.exceptions.UsernameAlreadyTakenException;
@@ -57,6 +61,8 @@ public class RestExceptionHandler {
         InvalidDinnerInputException.class,
         InvalidDiscordUserIdException.class,
         InvalidCoinGiftException.class,
+        InvalidGachaItemException.class,
+        InvalidRarityException.class,
         InvalidQueueSettingsException.class,
         InvalidImageException.class,
         WrongCurrentPasswordException.class
@@ -78,6 +84,8 @@ public class RestExceptionHandler {
         AdminNotBannableException.class,
         AdminPasswordNotChangeableException.class,
         DinnerActionNotAllowedException.class,
+        GachaItemNameAlreadyTakenException.class,
+        RarityNotEmptyException.class,
         GiftNotAllowedException.class,
         MetaGameOffException.class,
         PrestigeNotAvailableException.class,

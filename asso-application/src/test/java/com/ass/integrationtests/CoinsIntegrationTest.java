@@ -55,6 +55,16 @@ class CoinsIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void theBoardSaysWhatEachActivityPays() throws Exception {
+        activity("Clean the kitchen", 500);
+        activity("maimai", null);
+
+        mockMvc.perform(get("/api/board").cookie(player))
+                .andExpect(jsonPath("$.activities[0].coinsPerCycle").value(500))
+                .andExpect(jsonPath("$.activities[1].coinsPerCycle").value(100));
+    }
+
+    @Test
     void theDefaultComesFromTheSettings() throws Exception {
         long maimai = activity("maimai", null);
         mockMvc.perform(put("/api/admin/settings/queue")

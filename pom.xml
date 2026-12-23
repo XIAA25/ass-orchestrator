@@ -27,6 +27,7 @@
         <module>asso-queue</module>
         <module>asso-dinner</module>
         <module>asso-achievements</module>
+        <module>asso-gacha</module>
         <module>asso-discord</module>
         <module>asso-application</module>
     </modules>
@@ -76,6 +77,11 @@
             <dependency>
                 <groupId>com.ass</groupId>
                 <artifactId>asso-achievements</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.ass</groupId>
+                <artifactId>asso-gacha</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

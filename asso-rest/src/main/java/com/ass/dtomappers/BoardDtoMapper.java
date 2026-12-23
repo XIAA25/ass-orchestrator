@@ -40,6 +40,7 @@ public class BoardDtoMapper {
                 .id(boardActivity.id())
                 .name(boardActivity.name())
                 .capacity(boardActivity.capacity())
+                .coinsPerCycle(boardActivity.coinsPerCycle())
                 .playing(toDtos(boardActivity.playing()))
                 .offered(toDtos(boardActivity.offered()))
                 .waiting(toDtos(boardActivity.waiting()))

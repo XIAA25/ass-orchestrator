@@ -773,6 +773,7 @@ public class QueueService {
             }
             credits = fairnessCreditCoreRepository.findBySessionId(sessionId);
         }
+        QueueSettings queueSettings = queueSettingsCoreRepository.find();
         List<BoardActivity> activities = new ArrayList<>();
         for (Activity activity : enabledActivitiesInOrderOf(userId)) {
             List<QueueEntry> entries = QueueRules.entriesOf(activity.id(), allEntries);
@@ -784,6 +785,7 @@ public class QueueService {
                     .id(activity.id())
                     .name(activity.name())
                     .capacity(activity.capacity())
+                    .coinsPerCycle(activity.coinsPerCycleOr(queueSettings.coinsPerCycle()))
                     .playing(playing(entries, toPlayer))
                     .offered(offered(entries, toPlayer))
                     .waiting(waiting(entries, toPlayer))
@@ -794,7 +796,7 @@ public class QueueService {
                 .pausedSince(queueStateCoreRepository.findPausedSince().orElse(null))
                 .session(session.orElse(null))
                 .activities(activities)
-                .queueSettings(queueSettingsCoreRepository.find())
+                .queueSettings(queueSettings)
                 .build();
     }
 

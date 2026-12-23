@@ -3,6 +3,7 @@ package com.ass.gacha;
 import com.ass.domain.gacha.GachaItem;
 import com.ass.domain.gacha.GachaSettings;
 import com.ass.domain.gacha.GachaSettingsOverview;
+import com.ass.domain.gacha.Gift;
 import com.ass.domain.gacha.OwnedItem;
 import com.ass.domain.gacha.PlayerGacha;
 import com.ass.domain.gacha.PullOutcome;
@@ -28,6 +29,9 @@ public class GachaFacadeImpl implements GachaFacade {
 
     @Autowired
     private PullService pullService;
+
+    @Autowired
+    private GiftService giftService;
 
     @Override
     public List<RarityOverview> listRarities() {
@@ -102,5 +106,30 @@ public class GachaFacadeImpl implements GachaFacade {
     @Override
     public boolean isItemNameTaken(long userId, String name) {
         return pullService.isItemNameTaken(userId, name);
+    }
+
+    @Override
+    public void giveCoins(long userId, int amount) {
+        giftService.giveCoins(userId, amount);
+    }
+
+    @Override
+    public void giveFreePulls(long userId, int amount) {
+        giftService.giveFreePulls(userId, amount);
+    }
+
+    @Override
+    public void giveCreations(long userId, long rarityId, int amount) {
+        giftService.giveCreations(userId, rarityId, amount);
+    }
+
+    @Override
+    public List<Gift> listUnseenGifts(long userId) {
+        return giftService.listUnseen(userId);
+    }
+
+    @Override
+    public void markGiftsSeen(long userId, long lastGiftId) {
+        giftService.markSeen(userId, lastGiftId);
     }
 }

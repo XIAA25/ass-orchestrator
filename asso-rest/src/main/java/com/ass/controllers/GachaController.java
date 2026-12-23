@@ -3,12 +3,15 @@ package com.ass.controllers;
 import com.ass.contextholder.CurrentUserContextHolder;
 import com.ass.domain.gacha.GachaItemBuilder;
 import com.ass.domain.image.Image;
+import com.ass.dto.GiftDto;
 import com.ass.dto.ItemNameCheckDto;
 import com.ass.dto.ItemNameCheckDtoBuilder;
+import com.ass.dto.MarkGiftsSeenRequestDto;
 import com.ass.dto.OwnedItemDto;
 import com.ass.dto.PlayerGachaDto;
 import com.ass.dto.PullOutcomeDto;
 import com.ass.dto.PullRequestDto;
+import com.ass.dtomappers.GiftDtoMapper;
 import com.ass.dtomappers.OwnedItemDtoMapper;
 import com.ass.dtomappers.PlayerGachaDtoMapper;
 import com.ass.dtomappers.PullOutcomeDtoMapper;
@@ -56,9 +59,14 @@ public class GachaController {
     @Autowired
     private OwnedItemDtoMapper ownedItemDtoMapper;
 
+    @Autowired
+    private GiftDtoMapper giftDtoMapper;
+
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
-    @Operation(summary = "One's own balance, the price of a pull, and per rarity what one has and may create")
+    @Operation(
+            summary =
+                    "One's own balance and free pulls, the price of a pull, and per rarity what one has and may create")
     public PlayerGachaDto getGacha() {
         return playerGachaDtoMapper.toDto(gachaFacade.getGacha(currentUserId()));
     }
@@ -67,7 +75,8 @@ public class GachaController {
     @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
     @Operation(
             summary = "Pull 1 to 1000 times",
-            description = "All or nothing: 409 without the coins for all of them, or with too many creations waiting.")
+            description =
+                    "All or nothing: Free pulls are used first. 409 without the coins for the rest, or with too many creations waiting.")
     public PullOutcomeDto pull(@Valid @RequestBody PullRequestDto pullRequestDto) {
         return pullOutcomeDtoMapper.toDto(gachaFacade.pull(currentUserId(), pullRequestDto.count()));
     }
@@ -111,6 +120,23 @@ public class GachaController {
         return ItemNameCheckDtoBuilder.builder()
                 .taken(gachaFacade.isItemNameTaken(currentUserId(), name))
                 .build();
+    }
+
+    @GetMapping("/gifts/unseen")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
+    @Operation(summary = "What an admin gave one and one did not mark as seen yet, newest first")
+    public List<GiftDto> listUnseenGifts() {
+        return gachaFacade.listUnseenGifts(currentUserId()).stream()
+                .map(giftDtoMapper::toDto)
+                .toList();
+    }
+
+    @PostMapping("/gifts/seen")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
+    @Operation(summary = "Mark one's own gifts as seen, up to and including this one")
+    public void markGiftsSeen(@Valid @RequestBody MarkGiftsSeenRequestDto markGiftsSeenRequestDto) {
+        gachaFacade.markGiftsSeen(currentUserId(), markGiftsSeenRequestDto.lastGiftId());
     }
 
     // "version" is not read: it only makes the address of a new image a new one, so browsers can keep each for good.

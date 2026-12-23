@@ -1,0 +1,23 @@
+package com.ass.entitymappers;
+
+import com.ass.domain.gacha.GachaSettings;
+import com.ass.domain.gacha.GachaSettingsBuilder;
+import com.ass.entities.GachaSettingsEntity;
+import org.springframework.stereotype.Component;
+
+@Component
+public class GachaSettingsEntityMapper {
+
+    public GachaSettings toDomain(GachaSettingsEntity gachaSettingsEntity) {
+        return GachaSettingsBuilder.builder()
+                .pullPrice(gachaSettingsEntity.getPullPrice())
+                .maxWaitingCreations(gachaSettingsEntity.getMaxWaitingCreations())
+                .build();
+    }
+
+    /** Copies every field onto a new or loaded row, keeping its id and timestamps. */
+    public void copyToEntity(GachaSettings gachaSettings, GachaSettingsEntity gachaSettingsEntity) {
+        gachaSettingsEntity.setPullPrice(gachaSettings.pullPrice());
+        gachaSettingsEntity.setMaxWaitingCreations(gachaSettings.maxWaitingCreations());
+    }
+}

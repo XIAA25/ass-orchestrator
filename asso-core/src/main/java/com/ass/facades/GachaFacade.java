@@ -1,6 +1,11 @@
 package com.ass.facades;
 
 import com.ass.domain.gacha.GachaItem;
+import com.ass.domain.gacha.GachaSettings;
+import com.ass.domain.gacha.GachaSettingsOverview;
+import com.ass.domain.gacha.OwnedItem;
+import com.ass.domain.gacha.PlayerGacha;
+import com.ass.domain.gacha.PullOutcome;
 import com.ass.domain.gacha.Rarity;
 import com.ass.domain.gacha.RarityOverview;
 import com.ass.domain.image.Image;
@@ -14,7 +19,8 @@ public interface GachaFacade {
 
     /**
      * Makes these all the rarities there are, in this order. One without an id is new, and an existing one that is missing
-     * is removed: {@link com.ass.exceptions.RarityNotEmptyException} if it still has items. All at once, because the pull
+     * is removed, with the creations waiting for it: {@link com.ass.exceptions.RarityNotEmptyException} if it still has
+     * items. All at once, because the pull
      * chances have to add up to 100%.
      */
     List<RarityOverview> updateRarities(List<Rarity> rarities);
@@ -28,7 +34,27 @@ public interface GachaFacade {
     /** Replaces the name, the description and the rarity, and the image unless {@code image} is null. */
     GachaItem updateItem(GachaItem gachaItem, byte[] image);
 
+    /** Also takes it out of every collection. */
     void deleteItem(long id);
 
     Image getItemImage(long id);
+
+    GachaSettingsOverview getSettings();
+
+    GachaSettingsOverview updateSettings(GachaSettings gachaSettings);
+
+    /** Throws {@link com.ass.exceptions.MetaGameOffException} for a player without the meta-game, like all below. */
+    PlayerGacha getGacha(long userId);
+
+    /**
+     * Pays for all of these pulls and does them, or none: {@link com.ass.exceptions.CannotAffordPullsException} without
+     * the coins, {@link com.ass.exceptions.TooManyCreationsWaitingException} with a full bank.
+     */
+    PullOutcome pull(long userId, int count);
+
+    /** The player's collection, the latest first. */
+    List<OwnedItem> listOwnedItems(long userId);
+
+    /** Throws {@link com.ass.exceptions.GachaItemNotFoundException} for an item the player doesn't have. */
+    Image getOwnedItemImage(long userId, long itemId);
 }

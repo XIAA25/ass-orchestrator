@@ -27,6 +27,13 @@ public class GachaItemRepositoryImpl implements GachaItemCoreRepository {
     private GachaItemEntityMapper gachaItemEntityMapper;
 
     @Override
+    public List<GachaItem> findAll() {
+        return gachaItemRepository.findAll().stream()
+                .map(gachaItemEntityMapper::toDomain)
+                .toList();
+    }
+
+    @Override
     public List<GachaItem> findByRarityId(long rarityId) {
         return gachaItemRepository.findByRarityIdOrderByName(rarityId).stream()
                 .map(gachaItemEntityMapper::toDomain)

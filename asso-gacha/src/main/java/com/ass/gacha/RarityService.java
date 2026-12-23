@@ -9,6 +9,8 @@ import com.ass.exceptions.RarityNotEmptyException;
 import com.ass.genericrepositories.GachaItemCoreRepository;
 import com.ass.genericrepositories.MetaGameCoreRepository;
 import com.ass.genericrepositories.RarityCoreRepository;
+import com.ass.genericrepositories.WaitingCreationCoreRepository;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -42,29 +44,42 @@ public class RarityService {
     @Autowired
     private GachaItemCoreRepository gachaItemCoreRepository;
 
+    @Autowired
+    private WaitingCreationCoreRepository waitingCreationCoreRepository;
+
     @Transactional(readOnly = true)
     public List<RarityOverview> listRarities() {
         Map<Long, Integer> itemCounts = gachaItemCoreRepository.countByRarityId();
+        Map<Long, Integer> waitingCreations = waitingCreationCoreRepository.countAllByRarityId();
         return rarityCoreRepository.findAll().stream()
                 .map(rarity -> RarityOverviewBuilder.builder()
                         .rarity(rarity)
                         .items(itemCounts.getOrDefault(rarity.id(), 0))
+                        .waitingCreations(waitingCreations.getOrDefault(rarity.id(), 0))
                         .build())
                 .toList();
     }
 
-    /** Under the lock, so no item can be added to a rarity while it is removed. */
+    /**
+     * Under the lock, so no item can be added to a rarity while it is removed. The creations waiting for a removed rarity
+     * are lost.
+     */
     @Transactional
     public List<RarityOverview> updateRarities(List<Rarity> rarities) {
         metaGameCoreRepository.lockMetaGame();
         List<Rarity> valid = validate(rarities);
         Set<Long> keptIds =
                 valid.stream().map(Rarity::id).filter(Objects::nonNull).collect(Collectors.toSet());
+        List<Long> removedIds = new ArrayList<>();
         for (RarityOverview existing : listRarities()) {
-            if (!keptIds.contains(existing.rarity().id()) && existing.items() > 0) {
-                throw new RarityNotEmptyException(existing.rarity().name(), existing.items());
+            if (!keptIds.contains(existing.rarity().id())) {
+                if (existing.items() > 0) {
+                    throw new RarityNotEmptyException(existing.rarity().name(), existing.items());
+                }
+                removedIds.add(existing.rarity().id());
             }
         }
+        waitingCreationCoreRepository.deleteByRarityIds(removedIds);
         rarityCoreRepository.replaceAll(valid);
         return listRarities();
     }

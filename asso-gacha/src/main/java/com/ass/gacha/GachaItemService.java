@@ -9,6 +9,7 @@ import com.ass.exceptions.InvalidGachaItemException;
 import com.ass.exceptions.RarityNotFoundException;
 import com.ass.genericrepositories.GachaItemCoreRepository;
 import com.ass.genericrepositories.MetaGameCoreRepository;
+import com.ass.genericrepositories.OwnedItemCoreRepository;
 import com.ass.genericrepositories.RarityCoreRepository;
 import com.ass.services.ImageService;
 import com.ass.services.ImageShrinker;
@@ -37,6 +38,9 @@ public class GachaItemService {
 
     @Autowired
     private GachaItemCoreRepository gachaItemCoreRepository;
+
+    @Autowired
+    private OwnedItemCoreRepository ownedItemCoreRepository;
 
     @Autowired
     private ImageService imageService;
@@ -81,6 +85,7 @@ public class GachaItemService {
     public void deleteItem(long id) {
         metaGameCoreRepository.lockMetaGame();
         GachaItem gachaItem = requireItem(id);
+        ownedItemCoreRepository.deleteByItemId(id);
         gachaItemCoreRepository.deleteById(id);
         imageService.delete(gachaItem.imageId());
     }

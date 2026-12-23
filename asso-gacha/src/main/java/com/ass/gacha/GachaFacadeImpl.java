@@ -1,6 +1,11 @@
 package com.ass.gacha;
 
 import com.ass.domain.gacha.GachaItem;
+import com.ass.domain.gacha.GachaSettings;
+import com.ass.domain.gacha.GachaSettingsOverview;
+import com.ass.domain.gacha.OwnedItem;
+import com.ass.domain.gacha.PlayerGacha;
+import com.ass.domain.gacha.PullOutcome;
 import com.ass.domain.gacha.Rarity;
 import com.ass.domain.gacha.RarityOverview;
 import com.ass.domain.image.Image;
@@ -17,6 +22,12 @@ public class GachaFacadeImpl implements GachaFacade {
 
     @Autowired
     private GachaItemService gachaItemService;
+
+    @Autowired
+    private GachaSettingsService gachaSettingsService;
+
+    @Autowired
+    private PullService pullService;
 
     @Override
     public List<RarityOverview> listRarities() {
@@ -51,5 +62,35 @@ public class GachaFacadeImpl implements GachaFacade {
     @Override
     public Image getItemImage(long id) {
         return gachaItemService.getItemImage(id);
+    }
+
+    @Override
+    public GachaSettingsOverview getSettings() {
+        return gachaSettingsService.getSettings();
+    }
+
+    @Override
+    public GachaSettingsOverview updateSettings(GachaSettings gachaSettings) {
+        return gachaSettingsService.updateSettings(gachaSettings);
+    }
+
+    @Override
+    public PlayerGacha getGacha(long userId) {
+        return pullService.getGacha(userId);
+    }
+
+    @Override
+    public PullOutcome pull(long userId, int count) {
+        return pullService.pull(userId, count);
+    }
+
+    @Override
+    public List<OwnedItem> listOwnedItems(long userId) {
+        return pullService.listOwnedItems(userId);
+    }
+
+    @Override
+    public Image getOwnedItemImage(long userId, long itemId) {
+        return pullService.getOwnedItemImage(userId, itemId);
     }
 }

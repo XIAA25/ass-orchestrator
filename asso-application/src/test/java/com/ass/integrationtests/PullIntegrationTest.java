@@ -1,0 +1,357 @@
+package com.ass.integrationtests;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.ass.services.CurrencyService;
+import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.ResultActions;
+
+/**
+ * Pulling, the collection and the settings (gacha spec, G-D2 to G-D5 and G-D9). Nothing is left to chance: one rarity gets
+ * every pull. An empty one always gives a creation; one with items and no creation chance always gives an item.
+ */
+class PullIntegrationTest extends AbstractIntegrationTest {
+
+    @Autowired
+    private CurrencyService currencyService;
+
+    private Cookie admin;
+    private Cookie player;
+    private long playerId;
+    private List<Map<String, Object>> defaults;
+    private long common;
+    private long rare;
+
+    @BeforeEach
+    void createPlayer() throws Exception {
+        defaults = jdbcTemplate.queryForList("SELECT * FROM gacha_rarity ORDER BY position");
+        common = (long) defaults.get(0).get("id");
+        rare = (long) defaults.get(2).get("id");
+        admin = adminAccessCookie();
+        MockHttpServletResponse registration = registerPlayer("alice", "player-password");
+        player = registration.getCookie("access_token");
+        playerId = registeredPlayerId(registration);
+    }
+
+    @AfterEach
+    void restoreTheRarities() {
+        for (Map<String, Object> row : defaults) {
+            jdbcTemplate.update(
+                    "UPDATE gacha_rarity SET pull_chance = ?, max_creation_chance = ? WHERE id = ?",
+                    row.get("pull_chance"),
+                    row.get("max_creation_chance"),
+                    row.get("id"));
+        }
+    }
+
+    @Test
+    void aPlayerStartsWithNothing() throws Exception {
+        gacha().andExpect(status().isOk())
+                .andExpect(jsonPath("$.balance").value(0))
+                .andExpect(jsonPath("$.pullPrice").value(100))
+                .andExpect(jsonPath("$.maxWaitingCreations").value(10))
+                .andExpect(jsonPath("$.rarities.length()").value(11))
+                .andExpect(jsonPath("$.rarities[0].name").value("Common"))
+                .andExpect(jsonPath("$.rarities[0].owned").value(0));
+        pull(1).andExpect(status().isConflict()).andExpect(jsonPath("$.detail").value("You can't afford a pull now"));
+    }
+
+    @Test
+    void newItemsAreKeptAndDuplicatesSold() throws Exception {
+        onlyPull(common);
+        long kirby = item("Kirby", common);
+        item("Hidden", rare);
+        coins(1000);
+
+        pull(3).andExpect(status().isOk())
+                .andExpect(jsonPath("$.pulls[*].kind", contains("NEW_ITEM", "DUPLICATE", "DUPLICATE")))
+                .andExpect(jsonPath("$.pulls[0].item.name").value("Kirby"))
+                .andExpect(jsonPath("$.pulls[0].coins").value(0))
+                .andExpect(jsonPath("$.pulls[1].coins").value(duplicateCoins()))
+                .andExpect(jsonPath("$.gacha.balance").value(1000 - 300 + 2 * duplicateCoins()))
+                .andExpect(jsonPath("$.gacha.rarities[0].owned").value(1))
+                .andExpect(jsonPath("$.gacha.rarities[2].items").value(1))
+                .andExpect(jsonPath("$.gacha.rarities[2].owned").value(0));
+
+        assertThat(currencyService.getBalance(playerId)).isEqualTo(1000 - 300 + 2 * duplicateCoins());
+        mockMvc.perform(get("/api/gacha/items").cookie(player))
+                .andExpect(jsonPath("$[*].id", contains((int) kirby)))
+                .andExpect(jsonPath("$[0].description").value("Something"));
+    }
+
+    @Test
+    void itIsAllOrNothing() throws Exception {
+        onlyPull(common);
+        coins(250);
+
+        pull(3).andExpect(status().isConflict()).andExpect(jsonPath("$.detail").value("You can afford 2 pulls now"));
+        for (String count : new String[] {"0", "-1", "1001", "null"}) {
+            pull(count).andExpect(status().isBadRequest());
+        }
+
+        assertThat(currencyService.getBalance(playerId)).isEqualTo(250);
+        assertThat(count("gacha_waiting_creation")).isZero();
+    }
+
+    @Test
+    void aBigPullCanPassTheLimitOnCreationsAndThenBlocksTheNext() throws Exception {
+        onlyPull(rare);
+        coins(100_000);
+
+        pull(9).andExpect(status().isOk())
+                .andExpect(jsonPath("$.gacha.rarities[2].waitingCreations").value(9));
+        pull(12).andExpect(status().isOk())
+                .andExpect(jsonPath("$.gacha.rarities[2].waitingCreations").value(21));
+        pull(1).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail")
+                        .value("You have 21 creations waiting. You can pull again when you have fewer than 10"));
+
+        settings("{\"pullPrice\": 50, \"maxWaitingCreations\": 22}").andExpect(status().isOk());
+        pull(1).andExpect(status().isOk()).andExpect(jsonPath("$.gacha.balance").value(100_000 - 2100 - 50));
+    }
+
+    @Test
+    void theSameCoinsAreNeverSpentTwice() throws Exception {
+        onlyPull(common);
+        item("Kirby", common);
+        jdbcTemplate.update("UPDATE gacha_rarity SET duplicate_coins = 0 WHERE id = ?", common);
+        coins(500);
+        List<Callable<Integer>> requests = new ArrayList<>();
+        for (int index = 0; index < 8; index++) {
+            requests.add(() -> pull(5).andReturn().getResponse().getStatus());
+        }
+        List<Integer> statuses = new ArrayList<>();
+        try (ExecutorService executorService = Executors.newFixedThreadPool(requests.size())) {
+            for (Future<Integer> response : executorService.invokeAll(requests)) {
+                statuses.add(response.get());
+            }
+        }
+        jdbcTemplate.update(
+                "UPDATE gacha_rarity SET duplicate_coins = ? WHERE id = ?",
+                defaults.get(0).get("duplicate_coins"),
+                common);
+
+        assertThat(statuses).containsExactlyInAnyOrder(200, 409, 409, 409, 409, 409, 409, 409);
+        assertThat(currencyService.getBalance(playerId)).isZero();
+        assertThat(count("gacha_owned_item")).isEqualTo(1);
+    }
+
+    @Test
+    void aThousandPullsWork() throws Exception {
+        for (int index = 0; index < 20; index++) {
+            item("Item " + index, common);
+        }
+        coins(100_000);
+
+        String outcome = body(pull(1000).andExpect(status().isOk()));
+
+        List<String> kinds = JsonPath.read(outcome, "$.pulls[*].kind");
+        List<Integer> sold = JsonPath.read(outcome, "$.pulls[*].coins");
+        assertThat(kinds).hasSize(1000);
+        assertThat(kinds.stream().filter("NEW_ITEM"::equals)).hasSize(count("gacha_owned_item"));
+        assertThat(kinds.stream().filter("CREATION"::equals)).hasSize(count("gacha_waiting_creation"));
+        assertThat(currencyService.getBalance(playerId))
+                .isEqualTo(sold.stream().mapToInt(Integer::intValue).sum());
+    }
+
+    @Test
+    void onlyOwnersSeeAnItemsImage() throws Exception {
+        onlyPull(common);
+        item("Kirby", common);
+        long hidden = item("Hidden", rare);
+        coins(100);
+        String imageUrl = JsonPath.read(body(pull(1)), "$.pulls[0].item.imageUrl");
+
+        mockMvc.perform(get(imageUrl).cookie(player))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", containsString("private")));
+        Cookie bob = registerPlayer("bob", "player-password").getCookie("access_token");
+        mockMvc.perform(get(imageUrl).cookie(bob)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/gacha/items/" + hidden + "/image").cookie(player))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get(imageUrl)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aDeletedItemLeavesEveryCollection() throws Exception {
+        onlyPull(common);
+        long kirby = item("Kirby", common);
+        coins(100);
+        pull(1).andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/admin/gacha/items/" + kirby).cookie(admin)).andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/gacha/items").cookie(player))
+                .andExpect(jsonPath("$").isEmpty());
+        gacha().andExpect(jsonPath("$.rarities[0].owned").value(0));
+        assertThat(currencyService.getBalance(playerId)).isZero();
+    }
+
+    @Test
+    void withoutTheMetaGameThereIsNoGachaButNothingIsLost() throws Exception {
+        onlyPull(common);
+        item("Kirby", common);
+        coins(200);
+        pull(1).andExpect(status().isOk());
+
+        metaGame(false);
+        gacha().andExpect(status().isConflict());
+        pull(1).andExpect(status().isConflict());
+        mockMvc.perform(get("/api/gacha/items").cookie(player)).andExpect(status().isConflict());
+
+        metaGame(true);
+        gacha().andExpect(jsonPath("$.balance").value(100))
+                .andExpect(jsonPath("$.rarities[0].owned").value(1));
+    }
+
+    @Test
+    void theAdminChangesTheSettings() throws Exception {
+        settings("{\"pullPrice\": 250, \"maxWaitingCreations\": 5}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pullPrice").value(250))
+                .andExpect(jsonPath("$.averageDuplicateReturn").value(averageDuplicateReturn()));
+        gacha().andExpect(jsonPath("$.pullPrice").value(250))
+                .andExpect(jsonPath("$.maxWaitingCreations").value(5));
+
+        settings("{\"pullPrice\": 0, \"maxWaitingCreations\": 5}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("The price of a pull must be between 1 and 1000000"));
+        settings("{\"pullPrice\": 100, \"maxWaitingCreations\": 1001}").andExpect(status().isBadRequest());
+        settings("{\"pullPrice\": 100}").andExpect(status().isBadRequest());
+        admin = player;
+        settings("{\"pullPrice\": 1, \"maxWaitingCreations\": 5}").andExpect(status().isForbidden());
+    }
+
+    @Test
+    void removingARarityLosesItsWaitingCreations() throws Exception {
+        onlyPull(rare);
+        coins(300);
+        pull(3).andExpect(status().isOk());
+        String rarities = body(mockMvc.perform(get("/api/admin/gacha/rarities").cookie(admin))
+                .andExpect(jsonPath("$[2].waitingCreations").value(3)));
+        List<Map<String, Object>> kept = JsonPath.read(rarities, "$[?(@.id != " + rare + ")]");
+        kept.get(0).put("pullChance", 10_000);
+        try {
+            mockMvc.perform(put("/api/admin/gacha/rarities")
+                            .cookie(admin)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"rarities\":" + JsonPath.parse(kept).jsonString() + "}"))
+                    .andExpect(status().isOk());
+
+            assertThat(count("gacha_waiting_creation")).isZero();
+            gacha().andExpect(jsonPath("$.rarities.length()").value(10));
+        } finally {
+            restore(defaults.get(2));
+        }
+    }
+
+    /** Puts a removed rarity back with its old id, for the other tests. */
+    private void restore(Map<String, Object> row) {
+        jdbcTemplate.update(
+                "INSERT INTO gacha_rarity (id, position, name, color, effect, pull_chance, max_creation_chance,"
+                        + " duplicate_coins) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+                row.get("id"),
+                row.get("position"),
+                row.get("name"),
+                row.get("color"),
+                row.get("effect"),
+                row.get("pull_chance"),
+                row.get("max_creation_chance"),
+                row.get("duplicate_coins"));
+        for (Map<String, Object> rarity : defaults) {
+            jdbcTemplate.update(
+                    "UPDATE gacha_rarity SET position = ? WHERE id = ?", rarity.get("position"), rarity.get("id"));
+        }
+    }
+
+    private void onlyPull(long rarityId) {
+        jdbcTemplate.update(
+                "UPDATE gacha_rarity SET max_creation_chance = 0, pull_chance = CASE WHEN id = ? THEN 10000 ELSE 0 END",
+                rarityId);
+    }
+
+    private int duplicateCoins() {
+        return (int) defaults.get(0).get("duplicate_coins");
+    }
+
+    private double averageDuplicateReturn() {
+        return defaults.stream()
+                        .mapToLong(row -> (long) (int) row.get("pull_chance") * (int) row.get("duplicate_coins"))
+                        .sum()
+                / 10_000.0;
+    }
+
+    private long item(String name, long rarityId) {
+        Long imageId = jdbcTemplate.queryForObject(
+                "INSERT INTO image (content_type, size_bytes, sha256, data) VALUES ('image/png', 1, repeat('0', 64), '\\x00') RETURNING id",
+                Long.class);
+        return jdbcTemplate.queryForObject(
+                "INSERT INTO gacha_item (name, description, rarity_id, image_id) VALUES (?, 'Something', ?, ?)"
+                        + " RETURNING id",
+                Long.class,
+                name,
+                rarityId,
+                imageId);
+    }
+
+    private void coins(int amount) {
+        currencyService.give(playerId, amount);
+    }
+
+    private ResultActions gacha() throws Exception {
+        return mockMvc.perform(get("/api/gacha").cookie(player));
+    }
+
+    private ResultActions pull(Object count) throws Exception {
+        return mockMvc.perform(post("/api/gacha/pulls")
+                .cookie(player)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"count\":" + count + "}"));
+    }
+
+    private ResultActions settings(String body) throws Exception {
+        return mockMvc.perform(put("/api/admin/settings/gacha")
+                .cookie(admin)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    private void metaGame(boolean on) throws Exception {
+        mockMvc.perform(put("/api/users/me/meta-game")
+                        .cookie(player)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"metaGameOptIn\":" + on + "}"))
+                .andExpect(status().isNoContent());
+    }
+
+    private static String body(ResultActions response) throws Exception {
+        return response.andReturn().getResponse().getContentAsString();
+    }
+
+    private int count(String table) {
+        return jdbcTemplate.queryForObject("SELECT count(*) FROM " + table, Integer.class);
+    }
+}

@@ -30,6 +30,7 @@ class RarityDtoMapperTest {
                                 .duplicateCoins(50)
                                 .build())
                         .items(27)
+                        .waitingCreations(4)
                         .build()))
                 .isEqualTo(RarityDtoBuilder.builder()
                         .id(5)
@@ -40,6 +41,7 @@ class RarityDtoMapperTest {
                         .maxCreationChance(1600)
                         .duplicateCoins(50)
                         .items(27)
+                        .waitingCreations(4)
                         .build());
     }
 }

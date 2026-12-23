@@ -21,4 +21,7 @@ public record RarityDto(
         int duplicateCoins,
 
         @Schema(example = "74", description = "How many items have this rarity")
-        int items) {}
+        int items,
+
+        @Schema(description = "The creations of all players waiting for it, lost when it is removed")
+        int waitingCreations) {}

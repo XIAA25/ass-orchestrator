@@ -21,6 +21,7 @@ public class RarityDtoMapper {
                 .maxCreationChance(rarity.maxCreationChance())
                 .duplicateCoins(rarity.duplicateCoins())
                 .items(rarityOverview.items())
+                .waitingCreations(rarityOverview.waitingCreations())
                 .build();
     }
 }

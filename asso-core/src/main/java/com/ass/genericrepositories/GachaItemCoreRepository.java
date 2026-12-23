@@ -7,6 +7,8 @@ import java.util.Optional;
 
 public interface GachaItemCoreRepository {
 
+    List<GachaItem> findAll();
+
     /** Sorted by name, ignoring case. */
     List<GachaItem> findByRarityId(long rarityId);
 

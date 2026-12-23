@@ -6,5 +6,9 @@ public enum CurrencyTransactionReason {
     PRESTIGE,
     CYCLE,
     /** Given by an admin. */
-    GIFT
+    GIFT,
+    /** What pulling costs: the only negative one. */
+    PULL,
+    /** Items the player already had, sold. */
+    DUPLICATE
 }

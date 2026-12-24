@@ -20,7 +20,7 @@ assistant. Relevant forces:
 
 ## Decision
 
-**PostgreSQL**, pinned to a major version in docker compose (PROPOSED: 18, the current major).
+**PostgreSQL**, pinned to a major version in docker compose (18).
 
 ## Alternatives considered
 

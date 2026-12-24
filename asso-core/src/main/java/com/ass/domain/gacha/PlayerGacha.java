@@ -9,6 +9,7 @@ import java.util.List;
  *
  * @param freePulls used before the balance
  * @param bonusPercent how many percent more duplicates pay them, by their prestiges
+ * @param nextBonusPercent the same after one more prestige; equal when more prestiges add nothing
  * @param rarities from the most common to the rarest
  */
 @RecordBuilder
@@ -16,5 +17,6 @@ public record PlayerGacha(
         BigDecimal balance,
         int freePulls,
         int bonusPercent,
+        int nextBonusPercent,
         GachaSettings gachaSettings,
         List<RarityProgress> rarities) {}

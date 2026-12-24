@@ -18,6 +18,7 @@ public class PlayerGachaDtoMapper {
                 .balance(playerGacha.balance())
                 .freePulls(playerGacha.freePulls())
                 .bonusPercent(playerGacha.bonusPercent())
+                .nextBonusPercent(playerGacha.nextBonusPercent())
                 .pullPrice(playerGacha.gachaSettings().pullPrice())
                 .maxWaitingCreations(playerGacha.gachaSettings().maxWaitingCreations())
                 .rarities(playerGacha.rarities().stream().map(this::toDto).toList())

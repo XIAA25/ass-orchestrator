@@ -214,6 +214,7 @@ public class PullService {
 
     private PlayerGacha gachaOf(long userId) {
         GachaSettings gachaSettings = gachaSettingsCoreRepository.find();
+        int timesPrestiged = countPrestiges(userId);
         Map<Long, Integer> items = gachaItemCoreRepository.countByRarityId();
         Map<Long, Long> owned = ownedItemCoreRepository.findByUserId(userId).stream()
                 .collect(Collectors.groupingBy(ownedItem -> ownedItem.item().rarityId(), Collectors.counting()));
@@ -221,7 +222,8 @@ public class PullService {
         return PlayerGachaBuilder.builder()
                 .balance(currencyService.getBalance(userId))
                 .freePulls(freePullCoreRepository.count(userId))
-                .bonusPercent(gachaSettings.bonusPercentAfter(countPrestiges(userId)))
+                .bonusPercent(gachaSettings.bonusPercentAfter(timesPrestiged))
+                .nextBonusPercent(gachaSettings.bonusPercentAfter(timesPrestiged + 1))
                 .gachaSettings(gachaSettings)
                 .rarities(rarityCoreRepository.findAll().stream()
                         .map(rarity -> RarityProgressBuilder.builder()

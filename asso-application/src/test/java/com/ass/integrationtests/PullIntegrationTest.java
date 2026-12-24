@@ -287,7 +287,8 @@ class PullIntegrationTest extends AbstractIntegrationTest {
         pull(2).andExpect(status().isOk())
                 .andExpect(jsonPath("$.pulls[1].coins").value(5.05))
                 .andExpect(jsonPath("$.gacha.balance").value(5.05))
-                .andExpect(jsonPath("$.gacha.bonusPercent").value(1));
+                .andExpect(jsonPath("$.gacha.bonusPercent").value(1))
+                .andExpect(jsonPath("$.gacha.nextBonusPercent").value(2));
         mockMvc.perform(get("/api/achievements").cookie(player))
                 .andExpect(jsonPath("$.balance").value(5.05));
 
@@ -303,10 +304,14 @@ class PullIntegrationTest extends AbstractIntegrationTest {
         settings("{\"pullPrice\": 100, \"maxWaitingCreations\": 10, \"prestigeBonusPercent\": 10,"
                         + " \"maxBonusPrestiges\": 2}")
                 .andExpect(status().isOk());
+        gacha().andExpect(jsonPath("$.bonusPercent").value(0))
+                .andExpect(jsonPath("$.nextBonusPercent").value(10));
         prestiges(2);
-        gacha().andExpect(jsonPath("$.bonusPercent").value(20));
+        gacha().andExpect(jsonPath("$.bonusPercent").value(20))
+                .andExpect(jsonPath("$.nextBonusPercent").value(20));
         prestiges(1);
-        gacha().andExpect(jsonPath("$.bonusPercent").value(20));
+        gacha().andExpect(jsonPath("$.bonusPercent").value(20))
+                .andExpect(jsonPath("$.nextBonusPercent").value(20));
     }
 
     @Test

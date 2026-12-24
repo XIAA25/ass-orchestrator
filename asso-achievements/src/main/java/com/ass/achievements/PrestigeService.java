@@ -17,6 +17,7 @@ import com.ass.genericrepositories.AchievementSettingsCoreRepository;
 import com.ass.genericrepositories.MetaGameCoreRepository;
 import com.ass.genericrepositories.PrestigeCoreRepository;
 import com.ass.services.CurrencyService;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -81,7 +82,7 @@ public class PrestigeService {
                 .build());
         currencyService.pay(List.of(CurrencyTransactionBuilder.builder()
                 .userId(userId)
-                .amount(achievementSettings.prestigeReward())
+                .amount(BigDecimal.valueOf(achievementSettings.prestigeReward()))
                 .reason(CurrencyTransactionReason.PRESTIGE)
                 .build()));
         // Then what the prestige itself unlocks: "times prestiged".

@@ -8,4 +8,6 @@ import jakarta.validation.constraints.NotNull;
 @RecordBuilder
 public record UpdateGachaSettingsRequestDto(
         @NotNull @Schema(description = "1-1000000") Integer pullPrice,
-        @NotNull @Schema(description = "1-1000") Integer maxWaitingCreations) {}
+        @NotNull @Schema(description = "1-1000") Integer maxWaitingCreations,
+        @NotNull @Schema(description = "0-100") Integer prestigeBonusPercent,
+        @NotNull @Schema(description = "0-1000") Integer maxBonusPrestiges) {}

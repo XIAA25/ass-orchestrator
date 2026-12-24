@@ -17,6 +17,7 @@ import com.ass.genericrepositories.RarityCoreRepository;
 import com.ass.genericrepositories.WaitingCreationCoreRepository;
 import com.ass.services.CurrencyService;
 import com.ass.services.UserService;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.Collections;
 import java.util.List;
@@ -64,7 +65,7 @@ public class GiftService {
         prepare(userId, amount, COINS_MAX);
         currencyService.pay(List.of(CurrencyTransactionBuilder.builder()
                 .userId(userId)
-                .amount(amount)
+                .amount(BigDecimal.valueOf(amount))
                 .reason(CurrencyTransactionReason.GIFT)
                 .build()));
         remember(userId, GiftKind.COINS, amount, null);

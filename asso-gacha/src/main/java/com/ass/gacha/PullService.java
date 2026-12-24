@@ -27,10 +27,12 @@ import com.ass.genericrepositories.GachaItemCoreRepository;
 import com.ass.genericrepositories.GachaSettingsCoreRepository;
 import com.ass.genericrepositories.MetaGameCoreRepository;
 import com.ass.genericrepositories.OwnedItemCoreRepository;
+import com.ass.genericrepositories.PrestigeCoreRepository;
 import com.ass.genericrepositories.RarityCoreRepository;
 import com.ass.genericrepositories.WaitingCreationCoreRepository;
 import com.ass.services.CurrencyService;
 import com.ass.services.UserService;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
@@ -67,6 +69,9 @@ public class PullService {
 
     @Autowired
     private FreePullCoreRepository freePullCoreRepository;
+
+    @Autowired
+    private PrestigeCoreRepository prestigeCoreRepository;
 
     @Autowired
     private GachaItemService gachaItemService;
@@ -121,7 +126,7 @@ public class PullService {
             throw new TooManyCreationsWaitingException(waiting, gachaSettings.maxWaitingCreations());
         }
         int freePulls = freePullCoreRepository.count(userId);
-        long affordable = freePulls + currencyService.getBalance(userId) / gachaSettings.pullPrice();
+        long affordable = freePulls + currencyService.getBalance(userId).longValue() / gachaSettings.pullPrice();
         if (count > affordable) {
             throw new CannotAffordPullsException(affordable);
         }
@@ -131,6 +136,7 @@ public class PullService {
                 gachaItemCoreRepository.findAll(),
                 ownedItemCoreRepository.findDiscoveredItemIds(),
                 ownedItemCoreRepository.findItemIdsByUserId(userId),
+                gachaSettings.bonusPercentAfter(countPrestiges(userId)),
                 randomGenerator);
         List<Pull> pulls = new ArrayList<>();
         for (int index = 0; index < count; index++) {
@@ -172,10 +178,10 @@ public class PullService {
         }
         List<CurrencyTransaction> currencyTransactions = new ArrayList<>();
         if (price > 0) {
-            currencyTransactions.add(transaction(userId, -price, CurrencyTransactionReason.PULL));
+            currencyTransactions.add(transaction(userId, BigDecimal.valueOf(-price), CurrencyTransactionReason.PULL));
         }
-        int duplicateCoins = pulls.stream().mapToInt(Pull::coins).sum();
-        if (duplicateCoins > 0) {
+        BigDecimal duplicateCoins = pulls.stream().map(Pull::coins).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (duplicateCoins.signum() > 0) {
             currencyTransactions.add(transaction(userId, duplicateCoins, CurrencyTransactionReason.DUPLICATE));
         }
         currencyService.pay(currencyTransactions);
@@ -194,7 +200,7 @@ public class PullService {
         return pulls.stream().filter(pull -> pull.kind() == pullKind).toList();
     }
 
-    private static CurrencyTransaction transaction(long userId, int amount, CurrencyTransactionReason reason) {
+    private static CurrencyTransaction transaction(long userId, BigDecimal amount, CurrencyTransactionReason reason) {
         return CurrencyTransactionBuilder.builder()
                 .userId(userId)
                 .amount(amount)
@@ -202,7 +208,12 @@ public class PullService {
                 .build();
     }
 
+    private int countPrestiges(long userId) {
+        return prestigeCoreRepository.findByUserIds(List.of(userId)).size();
+    }
+
     private PlayerGacha gachaOf(long userId) {
+        GachaSettings gachaSettings = gachaSettingsCoreRepository.find();
         Map<Long, Integer> items = gachaItemCoreRepository.countByRarityId();
         Map<Long, Long> owned = ownedItemCoreRepository.findByUserId(userId).stream()
                 .collect(Collectors.groupingBy(ownedItem -> ownedItem.item().rarityId(), Collectors.counting()));
@@ -210,7 +221,8 @@ public class PullService {
         return PlayerGachaBuilder.builder()
                 .balance(currencyService.getBalance(userId))
                 .freePulls(freePullCoreRepository.count(userId))
-                .gachaSettings(gachaSettingsCoreRepository.find())
+                .bonusPercent(gachaSettings.bonusPercentAfter(countPrestiges(userId)))
+                .gachaSettings(gachaSettings)
                 .rarities(rarityCoreRepository.findAll().stream()
                         .map(rarity -> RarityProgressBuilder.builder()
                                 .rarity(rarity)

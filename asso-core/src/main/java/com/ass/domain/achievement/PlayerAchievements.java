@@ -1,6 +1,7 @@
 package com.ass.domain.achievement;
 
 import io.soabase.recordbuilder.core.RecordBuilder;
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -10,4 +11,4 @@ import java.util.List;
  */
 @RecordBuilder
 public record PlayerAchievements(
-        long balance, PrestigeProgress prestige, List<AchievementProgress> achievements, int secretsLeft) {}
+        BigDecimal balance, PrestigeProgress prestige, List<AchievementProgress> achievements, int secretsLeft) {}

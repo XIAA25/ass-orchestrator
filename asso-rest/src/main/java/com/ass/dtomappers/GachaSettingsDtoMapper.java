@@ -16,6 +16,8 @@ public class GachaSettingsDtoMapper {
         return GachaSettingsDtoBuilder.builder()
                 .pullPrice(gachaSettings.pullPrice())
                 .maxWaitingCreations(gachaSettings.maxWaitingCreations())
+                .prestigeBonusPercent(gachaSettings.prestigeBonusPercent())
+                .maxBonusPrestiges(gachaSettings.maxBonusPrestiges())
                 .averageDuplicateReturn(gachaSettingsOverview.averageDuplicateReturn())
                 .build();
     }
@@ -24,6 +26,8 @@ public class GachaSettingsDtoMapper {
         return GachaSettingsBuilder.builder()
                 .pullPrice(updateGachaSettingsRequestDto.pullPrice())
                 .maxWaitingCreations(updateGachaSettingsRequestDto.maxWaitingCreations())
+                .prestigeBonusPercent(updateGachaSettingsRequestDto.prestigeBonusPercent())
+                .maxBonusPrestiges(updateGachaSettingsRequestDto.maxBonusPrestiges())
                 .build();
     }
 }

@@ -12,6 +12,7 @@ import com.ass.dto.AchievementLevelProgressDtoBuilder;
 import com.ass.dto.AchievementProgressDtoBuilder;
 import com.ass.dto.PlayerAchievementsDtoBuilder;
 import com.ass.dto.PrestigeProgressDtoBuilder;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -30,7 +31,7 @@ class PlayerAchievementsDtoMapperTest {
     @Test
     void toDtoCopiesEveryField() {
         assertThat(playerAchievementsDtoMapper.toDto(PlayerAchievementsBuilder.builder()
-                        .balance(250)
+                        .balance(new BigDecimal("250.05"))
                         .prestige(PrestigeProgressBuilder.builder()
                                 .timesPrestiged(2)
                                 .unlocksThisRun(5)
@@ -57,7 +58,7 @@ class PlayerAchievementsDtoMapperTest {
                         .build()))
                 .usingRecursiveComparison()
                 .isEqualTo(PlayerAchievementsDtoBuilder.builder()
-                        .balance(250)
+                        .balance(new BigDecimal("250.05"))
                         .prestige(PrestigeProgressDtoBuilder.builder()
                                 .timesPrestiged(2)
                                 .unlocksThisRun(5)

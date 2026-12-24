@@ -84,7 +84,8 @@ public abstract class AbstractIntegrationTest {
         jdbcTemplate.update("DELETE FROM gacha_free_pull");
         jdbcTemplate.update("DELETE FROM gacha_waiting_creation");
         jdbcTemplate.update("DELETE FROM gacha_owned_item");
-        jdbcTemplate.update("UPDATE gacha_settings SET pull_price = 100, max_waiting_creations = 10");
+        jdbcTemplate.update("UPDATE gacha_settings SET pull_price = 100, max_waiting_creations = 10,"
+                + " prestige_bonus_percent = 1, max_bonus_prestiges = 200");
         jdbcTemplate.update("DELETE FROM gacha_item");
         jdbcTemplate.update("DELETE FROM image");
         // The queue settings keep their single row: they are reset to the defaults of migration V9.

@@ -12,6 +12,8 @@ public class GachaSettingsEntityMapper {
         return GachaSettingsBuilder.builder()
                 .pullPrice(gachaSettingsEntity.getPullPrice())
                 .maxWaitingCreations(gachaSettingsEntity.getMaxWaitingCreations())
+                .prestigeBonusPercent(gachaSettingsEntity.getPrestigeBonusPercent())
+                .maxBonusPrestiges(gachaSettingsEntity.getMaxBonusPrestiges())
                 .build();
     }
 
@@ -19,5 +21,7 @@ public class GachaSettingsEntityMapper {
     public void copyToEntity(GachaSettings gachaSettings, GachaSettingsEntity gachaSettingsEntity) {
         gachaSettingsEntity.setPullPrice(gachaSettings.pullPrice());
         gachaSettingsEntity.setMaxWaitingCreations(gachaSettings.maxWaitingCreations());
+        gachaSettingsEntity.setPrestigeBonusPercent(gachaSettings.prestigeBonusPercent());
+        gachaSettingsEntity.setMaxBonusPrestiges(gachaSettings.maxBonusPrestiges());
     }
 }

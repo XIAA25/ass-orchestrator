@@ -22,6 +22,7 @@ class BrandingDtoMapperTest {
                         .primaryColor("#f97316")
                         .secondaryColor("#5b4bff")
                         .currencyName("burgers")
+                        .playerAddress("http://192.168.1.20")
                         .logoImageId(12L)
                         .build()))
                 .isEqualTo(BrandingDtoBuilder.builder()
@@ -29,6 +30,7 @@ class BrandingDtoMapperTest {
                         .primaryColor("#f97316")
                         .secondaryColor("#5b4bff")
                         .currencyName("burgers")
+                        .playerAddress("http://192.168.1.20")
                         .logoUrl("/api/images/12")
                         .build());
     }

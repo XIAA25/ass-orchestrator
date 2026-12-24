@@ -78,6 +78,26 @@ class BrandingIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void theAdminSetsWherePlayersOpenTheDashboard() throws Exception {
+        mockMvc.perform(get("/api/branding"))
+                .andExpect(jsonPath("$.playerAddress").doesNotExist());
+        setPlayerAddress("192.168.1.20", admin)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.playerAddress").value("http://192.168.1.20"));
+        setPlayerAddress("localhost", admin).andExpect(status().isBadRequest());
+
+        // Saving the rest of the branding keeps it.
+        update("XIAA-play", "#f97316", "#0ea5e9").andExpect(status().isOk());
+        mockMvc.perform(get("/api/branding"))
+                .andExpect(jsonPath("$.playerAddress").value("http://192.168.1.20"));
+
+        setPlayerAddress("", admin)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.playerAddress").doesNotExist());
+        setPlayerAddress("192.168.1.20", playerAccessCookie()).andExpect(status().isForbidden());
+    }
+
+    @Test
     void aLogoIsServedFromItsOwnUrlWithLongLivedCaching() throws Exception {
         String logoUrl = logoUrlOf(uploadLogo(PNG, admin)
                 .andExpect(status().isOk())
@@ -157,6 +177,13 @@ class BrandingIntegrationTest extends AbstractIntegrationTest {
                 .cookie(admin)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(brandingJson(name, primaryColor, secondaryColor)));
+    }
+
+    private ResultActions setPlayerAddress(String playerAddress, Cookie cookie) throws Exception {
+        return mockMvc.perform(put("/api/admin/branding/player-address")
+                .cookie(cookie)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"playerAddress\":\"" + playerAddress + "\"}"));
     }
 
     private ResultActions uploadLogo(byte[] bytes, Cookie cookie) throws Exception {

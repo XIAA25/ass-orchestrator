@@ -19,6 +19,7 @@ class BrandingEntityMapperTest {
             .primaryColor("#f97316")
             .secondaryColor("#5b4bff")
             .currencyName("burgers")
+            .playerAddress("http://192.168.1.20")
             .logoImageId(3L)
             .build();
 
@@ -32,6 +33,7 @@ class BrandingEntityMapperTest {
                 .primaryColor("#f97316")
                 .secondaryColor("#5b4bff")
                 .currencyName("burgers")
+                .playerAddress("http://192.168.1.20")
                 .logoImageId(3L)
                 .build();
 

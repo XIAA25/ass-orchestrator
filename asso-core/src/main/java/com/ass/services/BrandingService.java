@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The installation's branding (name, colours, currency name, logo), set by the admin. Every change locks the branding
+ * The installation's branding (name, colours, currency name, logo, address for players), set by the admin. Every change locks the branding
  * first, so two changes (and the logo they replace) run one after another and no replaced logo is left
  * behind.
  */
@@ -61,6 +61,15 @@ public class BrandingService {
         if (color == null || !COLOR_PATTERN.matcher(color).matches()) {
             throw new InvalidBrandingException("Colours must be written as #rrggbb, for example #f97316");
         }
+    }
+
+    /** Sets where players open the dashboard, for the QR code; empty removes it. */
+    @Transactional
+    public Branding setPlayerAddress(String playerAddress) {
+        String normalized = PlayerAddress.normalize(playerAddress);
+        Branding current = brandingCoreRepository.findForUpdate();
+        return brandingCoreRepository.save(
+                BrandingBuilder.builder(current).playerAddress(normalized).build());
     }
 
     /** Stores a new logo (PNG, JPEG or WebP, at most 5 MB) and deletes the one it replaces. */

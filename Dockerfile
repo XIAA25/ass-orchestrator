@@ -9,6 +9,10 @@ RUN mvn -B clean package -DskipTests
 # Digests point at multi-architecture indexes, so the image builds on x86-64 and ARM64 hosts alike.
 FROM eclipse-temurin:21-jre@sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b
 WORKDIR /app
+# pg_dump makes the admin's backup. Not older than the database's version in the stack repository's docker-compose.yml.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends postgresql-client-18 \
+  && rm -rf /var/lib/apt/lists/*
 RUN useradd -r -u 1001 -g root appuser
 COPY --from=builder --chown=appuser:root /build/asso-application/target/asso-application.jar /app/app.jar
 USER appuser

@@ -2,6 +2,7 @@ package com.ass.controllers;
 
 import com.ass.dto.BrandingDto;
 import com.ass.dto.UpdateBrandingRequestDto;
+import com.ass.dto.UpdatePlayerAddressRequestDto;
 import com.ass.dtomappers.BrandingDtoMapper;
 import com.ass.services.BrandingService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -39,6 +40,13 @@ public class AdminBrandingController {
                 updateBrandingRequestDto.primaryColor(),
                 updateBrandingRequestDto.secondaryColor(),
                 updateBrandingRequestDto.currencyName()));
+    }
+
+    @PutMapping("/player-address")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Set where players open the dashboard, for the QR code; empty removes it")
+    public BrandingDto setPlayerAddress(@RequestBody UpdatePlayerAddressRequestDto updatePlayerAddressRequestDto) {
+        return brandingDtoMapper.toDto(brandingService.setPlayerAddress(updatePlayerAddressRequestDto.playerAddress()));
     }
 
     @PutMapping(path = "/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

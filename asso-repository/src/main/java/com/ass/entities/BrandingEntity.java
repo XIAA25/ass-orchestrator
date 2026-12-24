@@ -31,6 +31,9 @@ public class BrandingEntity extends BaseEntity {
     @Column(name = "currency_name", nullable = false, length = 30)
     private String currencyName;
 
+    @Column(name = "player_address", length = 200)
+    private String playerAddress;
+
     @Column(name = "logo_image_id")
     private Long logoImageId;
 }

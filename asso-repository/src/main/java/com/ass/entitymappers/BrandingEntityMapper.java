@@ -15,6 +15,7 @@ public class BrandingEntityMapper {
                 .primaryColor(brandingEntity.getPrimaryColor())
                 .secondaryColor(brandingEntity.getSecondaryColor())
                 .currencyName(brandingEntity.getCurrencyName())
+                .playerAddress(brandingEntity.getPlayerAddress())
                 .logoImageId(brandingEntity.getLogoImageId())
                 .build();
     }
@@ -25,6 +26,7 @@ public class BrandingEntityMapper {
         brandingEntity.setPrimaryColor(branding.primaryColor());
         brandingEntity.setSecondaryColor(branding.secondaryColor());
         brandingEntity.setCurrencyName(branding.currencyName());
+        brandingEntity.setPlayerAddress(branding.playerAddress());
         brandingEntity.setLogoImageId(branding.logoImageId());
     }
 }

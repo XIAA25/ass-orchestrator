@@ -89,8 +89,8 @@ asso-rest     : GachaController uses GachaFacade  ← knows only the interface
 - A facade's parameters and return types are **domain records or exceptions from `asso-core`**. A
   feature module never exposes its own types to callers.
 - A feature module may keep internal types (helpers, calculators) that nobody else sees.
-- Naming: `<Feature>Facade` (core) / `<Feature>FacadeImpl` (feature module). This is **PROPOSED**,
-  because the reference project has no exact equivalent. Its closest analogue is a core port that
+- Naming: `<Feature>Facade` (core) / `<Feature>FacadeImpl` (feature module). **DECIDED 2026-12-21**;
+  the reference project has no exact equivalent. Its closest analogue is a core port that
   an HTTP adapter implemented once the capability was extracted.
 
 ### Extraction path (when a feature becomes a microservice)
@@ -141,7 +141,7 @@ Rules:
 
 ## Data ownership
 
-**PROPOSED** rule added for extractability. The reference project does not have it, because it never planned
+Rule added for extractability, and followed by every table. The reference project does not have it, because it never planned
 to split its own tables:
 
 - Each feature owns its tables, named with a feature prefix: `queue_*`, `gacha_*`, `dinner_*`,

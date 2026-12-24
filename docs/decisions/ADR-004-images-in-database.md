@@ -12,11 +12,11 @@ character and its image.
 
 ## Decision
 
-- Images live in a dedicated table (PROPOSED name: `image`) with the bytes in a `bytea` column, the
+- Images live in a dedicated table (`image`) with the bytes in a `bytea` column, the
   content type, the size and a content hash.
 - Domain rows (for example a gacha character) **reference** an image by id. They never embed the
   bytes. Listing characters must not load image bytes.
-- Images are served by a dedicated endpoint (PROPOSED: `GET /api/images/{id}`) with long-lived cache
+- Images are served by a dedicated endpoint (`GET /api/images/{id}`; item images have their own, which check who asks) with long-lived cache
   headers. An image's bytes never change after creation: a replacement is a new image with a new id,
   so caching is safe.
 - Uploads are validated in the backend: maximum size (setting), allowed types checked against the
@@ -42,8 +42,8 @@ character and its image.
 
 ## Consequences
 
-- Database backups grow with the images: with shrinking, an estimated 30 to 60 MB for 300 photos. Acceptable at this scale. Watch it if extends become very
-  frequent.
+- Database backups grow with the images: with shrinking, an estimated 30 to 60 MB for 300 photos. Acceptable at this scale. Watch it if players
+  create very many items.
 - See the `@Lob` / `oid` pitfall in [ADR-003](./ADR-003-postgresql.md#consequences).
 - Uploads are user-controlled input (players create characters). Size limits, type checks and admin
   moderation are part of the gacha design, not an afterthought.

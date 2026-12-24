@@ -285,11 +285,10 @@ Domain record   ⇄ *DtoMapper    (@Component) ⇄ DTO (@RecordBuilder)
   travel on cross-site `GET` navigations ([ADR-006](./decisions/ADR-006-authentication.md)).
 - HTTP access control lives at the controller boundary. Business invariants live in the owning core
   service or feature. Examples: "player has opted in to the gacha", "player is not banned", "player
-  owns this character before scrapping". Opt-in is enforced in the backend, never only by hiding UI.
+  owns this item before seeing its image". Opt-in is enforced in the backend, never only by hiding UI.
 - Prefer explicit domain exceptions (`*NotFoundException`) over returning `null`.
 - Never call `Optional.get()`. Use `.orElseThrow(() -> new XNotFoundException(id))`.
-- The authentication mechanism (login session in a cookie versus JWT) is **OPEN**. Rules about it come when it
-  is decided.
+- Authentication: signed tokens in HttpOnly cookies ([ADR-006](./decisions/ADR-006-authentication.md)).
 
 ---
 
@@ -500,7 +499,7 @@ Before designing or implementing:
 | "Feature module implements a core port" (feature-module example) | **Extended** into the facade pattern and feature boundaries (2.4) | Business features here are modules, not adapters ([ADR-002](./decisions/ADR-002-modular-orchestrator.md)) |
 | Lock the queue row (CV queue) | **Generalised** into section 13 | Concurrent phones on shared queues and wallets |
 | — | **Added:** table prefixes and data ownership, FK indexes, `@Lob` pitfall, opt-in enforcement, ownership check | Extractability, PostgreSQL specifics, project goals |
-| Cloud-provider identity and infrastructure-as-code rules, model prompts in `.txt`, extraction schema ownership, Thymeleaf template rules, OAuth `state` / cookie-manager rules, thin downstream proxies, raw JWT `Authorization` header | **Dropped** | No such integrations here. Auth mechanism still OPEN. Thin proxies come back if a feature is extracted |
+| Cloud-provider identity and infrastructure-as-code rules, model prompts in `.txt`, extraction schema ownership, Thymeleaf template rules, OAuth `state` / cookie-manager rules, thin downstream proxies, raw JWT `Authorization` header | **Dropped** | No such integrations here. Authentication has its own decision ([ADR-006](./decisions/ADR-006-authentication.md)). Thin proxies come back if a feature is extracted |
 | Migrations in a separate PR/branch | **Dropped** | Solo project: no review-ordering benefit (decided 2026-12-21) |
 | `@Lazy` on Spring Data repositories injected into `*RepositoryImpl` | **Dropped** | It worked around Spring Data treating `*RepositoryImpl` as a repository fragment; fragments are switched off instead (section 9). Decided 2026-12-21 |
 | No `UNIQUE` constraints | **Kept, with an exception** for identity invariants (usernames) | Application-only uniqueness races (decided 2026-12-21) |

@@ -30,4 +30,7 @@ public class GachaSettingsEntity extends BaseEntity {
 
     @Column(name = "max_bonus_prestiges", nullable = false)
     private int maxBonusPrestiges;
+
+    @Column(name = "nsfw_pictures_allowed", nullable = false)
+    private boolean nsfwPicturesAllowed;
 }

@@ -63,7 +63,8 @@ public class ImageService {
         }
     }
 
-    static String detectContentType(byte[] data) {
+    /** Throws {@link InvalidImageException} for anything but a PNG, JPEG or WebP. */
+    public static String detectContentType(byte[] data) {
         if (startsWith(data, PNG_SIGNATURE)) {
             return "image/png";
         }

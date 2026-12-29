@@ -20,6 +20,7 @@ class GachaSettingsDtoMapperTest {
             .maxWaitingCreations(10)
             .prestigeBonusPercent(1)
             .maxBonusPrestiges(200)
+            .nsfwPicturesAllowed(true)
             .build();
 
     @InjectMocks
@@ -37,6 +38,7 @@ class GachaSettingsDtoMapperTest {
                         .maxWaitingCreations(10)
                         .prestigeBonusPercent(1)
                         .maxBonusPrestiges(200)
+                        .nsfwPicturesAllowed(true)
                         .averageDuplicateReturn(37.6)
                         .build());
     }
@@ -48,6 +50,7 @@ class GachaSettingsDtoMapperTest {
                         .maxWaitingCreations(10)
                         .prestigeBonusPercent(1)
                         .maxBonusPrestiges(200)
+                        .nsfwPicturesAllowed(true)
                         .build()))
                 .usingRecursiveComparison()
                 .isEqualTo(SETTINGS);

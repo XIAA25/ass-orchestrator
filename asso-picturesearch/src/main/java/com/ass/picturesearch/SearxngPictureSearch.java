@@ -24,6 +24,11 @@ public class SearxngPictureSearch implements PictureSearch {
 
     private static final int REDIRECTS_MAX = 3;
 
+    /** SearXNG's levels of safe search. There is a moderate one between them. */
+    private static final int SAFE_SEARCH_OFF = 0;
+
+    private static final int SAFE_SEARCH_STRICT = 2;
+
     @Autowired
     private RestClient searxngRestClient;
 
@@ -37,14 +42,17 @@ public class SearxngPictureSearch implements PictureSearch {
     private String searxngUrl;
 
     @Override
-    public List<String> search(String query) {
+    public List<String> search(String query, boolean nsfwAllowed) {
         if (searxngUrl.isBlank()) {
             return List.of();
         }
         try {
             SearchAnswer searchAnswer = searxngRestClient
                     .get()
-                    .uri("/search?categories=images&format=json&q={query}", query)
+                    .uri(
+                            "/search?categories=images&format=json&safesearch={level}&q={query}",
+                            nsfwAllowed ? SAFE_SEARCH_OFF : SAFE_SEARCH_STRICT,
+                            query)
                     .retrieve()
                     .requiredBody(SearchAnswer.class);
             if (searchAnswer.results() == null) {

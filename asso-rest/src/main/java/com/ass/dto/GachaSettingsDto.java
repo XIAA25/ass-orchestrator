@@ -9,4 +9,5 @@ public record GachaSettingsDto(
         int maxWaitingCreations,
         int prestigeBonusPercent,
         int maxBonusPrestiges,
+        boolean nsfwPicturesAllowed,
         double averageDuplicateReturn) {}

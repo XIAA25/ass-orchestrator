@@ -23,6 +23,7 @@ class GachaSettingsEntityMapperTest {
                 .maxWaitingCreations(10)
                 .prestigeBonusPercent(1)
                 .maxBonusPrestiges(200)
+                .nsfwPicturesAllowed(true)
                 .build();
         GachaSettingsEntity gachaSettingsEntity = new GachaSettingsEntity();
 

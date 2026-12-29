@@ -142,7 +142,7 @@ class PullIntegrationTest extends AbstractIntegrationTest {
                         .value("You have 21 creations waiting. You can pull again when you have fewer than 10"));
 
         settings(
-                        "{\"pullPrice\": 50, \"maxWaitingCreations\": 22, \"prestigeBonusPercent\": 1, \"maxBonusPrestiges\": 200}")
+                        "{\"pullPrice\": 50, \"maxWaitingCreations\": 22, \"prestigeBonusPercent\": 1, \"maxBonusPrestiges\": 200, \"nsfwPicturesAllowed\": false}")
                 .andExpect(status().isOk());
         pull(1).andExpect(status().isOk()).andExpect(jsonPath("$.gacha.balance").value(100_000 - 2100 - 50));
     }
@@ -244,7 +244,7 @@ class PullIntegrationTest extends AbstractIntegrationTest {
     @Test
     void theAdminChangesTheSettings() throws Exception {
         settings(
-                        "{\"pullPrice\": 250, \"maxWaitingCreations\": 5, \"prestigeBonusPercent\": 2, \"maxBonusPrestiges\": 50}")
+                        "{\"pullPrice\": 250, \"maxWaitingCreations\": 5, \"prestigeBonusPercent\": 2, \"maxBonusPrestiges\": 50, \"nsfwPicturesAllowed\": false}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pullPrice").value(250))
                 .andExpect(jsonPath("$.prestigeBonusPercent").value(2))
@@ -254,25 +254,25 @@ class PullIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.maxWaitingCreations").value(5));
 
         settings(
-                        "{\"pullPrice\": 0, \"maxWaitingCreations\": 5, \"prestigeBonusPercent\": 2, \"maxBonusPrestiges\": 50}")
+                        "{\"pullPrice\": 0, \"maxWaitingCreations\": 5, \"prestigeBonusPercent\": 2, \"maxBonusPrestiges\": 50, \"nsfwPicturesAllowed\": false}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("The price of a pull must be between 1 and 1000000"));
         settings(
-                        "{\"pullPrice\": 100, \"maxWaitingCreations\": 1001, \"prestigeBonusPercent\": 2, \"maxBonusPrestiges\": 50}")
+                        "{\"pullPrice\": 100, \"maxWaitingCreations\": 1001, \"prestigeBonusPercent\": 2, \"maxBonusPrestiges\": 50, \"nsfwPicturesAllowed\": false}")
                 .andExpect(status().isBadRequest());
         settings("{\"pullPrice\": 100}").andExpect(status().isBadRequest());
         for (String bonus : new String[] {
-            "-1, \"maxBonusPrestiges\": 1",
-            "101, \"maxBonusPrestiges\": 1",
-            "1, \"maxBonusPrestiges\": -1",
-            "1, \"maxBonusPrestiges\": 1001"
+            "-1, \"maxBonusPrestiges\": 1, \"nsfwPicturesAllowed\": false",
+            "101, \"maxBonusPrestiges\": 1, \"nsfwPicturesAllowed\": false",
+            "1, \"maxBonusPrestiges\": -1, \"nsfwPicturesAllowed\": false",
+            "1, \"maxBonusPrestiges\": 1001, \"nsfwPicturesAllowed\": false"
         }) {
             settings("{\"pullPrice\": 1, \"maxWaitingCreations\": 5, \"prestigeBonusPercent\": " + bonus + "}")
                     .andExpect(status().isBadRequest());
         }
         admin = player;
         settings(
-                        "{\"pullPrice\": 1, \"maxWaitingCreations\": 5, \"prestigeBonusPercent\": 2, \"maxBonusPrestiges\": 50}")
+                        "{\"pullPrice\": 1, \"maxWaitingCreations\": 5, \"prestigeBonusPercent\": 2, \"maxBonusPrestiges\": 50, \"nsfwPicturesAllowed\": false}")
                 .andExpect(status().isForbidden());
     }
 
@@ -302,7 +302,7 @@ class PullIntegrationTest extends AbstractIntegrationTest {
     @Test
     void prestigesPastTheMaximumAddNoBonus() throws Exception {
         settings("{\"pullPrice\": 100, \"maxWaitingCreations\": 10, \"prestigeBonusPercent\": 10,"
-                        + " \"maxBonusPrestiges\": 2}")
+                        + " \"maxBonusPrestiges\": 2, \"nsfwPicturesAllowed\": false}")
                 .andExpect(status().isOk());
         gacha().andExpect(jsonPath("$.bonusPercent").value(0))
                 .andExpect(jsonPath("$.nextBonusPercent").value(10));

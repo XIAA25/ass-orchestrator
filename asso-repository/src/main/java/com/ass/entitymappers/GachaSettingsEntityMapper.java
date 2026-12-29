@@ -14,6 +14,7 @@ public class GachaSettingsEntityMapper {
                 .maxWaitingCreations(gachaSettingsEntity.getMaxWaitingCreations())
                 .prestigeBonusPercent(gachaSettingsEntity.getPrestigeBonusPercent())
                 .maxBonusPrestiges(gachaSettingsEntity.getMaxBonusPrestiges())
+                .nsfwPicturesAllowed(gachaSettingsEntity.isNsfwPicturesAllowed())
                 .build();
     }
 
@@ -23,5 +24,6 @@ public class GachaSettingsEntityMapper {
         gachaSettingsEntity.setMaxWaitingCreations(gachaSettings.maxWaitingCreations());
         gachaSettingsEntity.setPrestigeBonusPercent(gachaSettings.prestigeBonusPercent());
         gachaSettingsEntity.setMaxBonusPrestiges(gachaSettings.maxBonusPrestiges());
+        gachaSettingsEntity.setNsfwPicturesAllowed(gachaSettings.nsfwPicturesAllowed());
     }
 }

@@ -6,6 +6,7 @@ import com.ass.domain.image.Image;
 import com.ass.domain.image.ImageBuilder;
 import com.ass.exceptions.InvalidImageException;
 import com.ass.exceptions.PictureSuggestionNotFoundException;
+import com.ass.genericrepositories.GachaSettingsCoreRepository;
 import com.ass.genericrepositories.PictureSearch;
 import com.ass.services.ImageService;
 import com.ass.services.ImageShrinker;
@@ -36,6 +37,9 @@ public class PictureSuggestionService {
     private PictureSearch pictureSearch;
 
     @Autowired
+    private GachaSettingsCoreRepository gachaSettingsCoreRepository;
+
+    @Autowired
     private ImageShrinker imageShrinker;
 
     /** Id to web address, the oldest first. Not in the database: after a restart, searching again is enough. */
@@ -46,7 +50,8 @@ public class PictureSuggestionService {
         if (query.isEmpty() || query.length() > GachaItemService.NAME_MAX_LENGTH) {
             return List.of();
         }
-        return pictureSearch.search(query).stream()
+        boolean nsfwAllowed = gachaSettingsCoreRepository.find().nsfwPicturesAllowed();
+        return pictureSearch.search(query, nsfwAllowed).stream()
                 .distinct()
                 .limit(SUGGESTIONS_MAX)
                 .map(this::remember)

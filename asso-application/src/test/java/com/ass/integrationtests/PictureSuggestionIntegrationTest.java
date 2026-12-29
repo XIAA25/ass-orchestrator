@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ass.picturesearch.PublicAddressChecker;
@@ -21,6 +23,7 @@ import java.util.stream.IntStream;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -55,7 +58,8 @@ class PictureSuggestionIntegrationTest extends AbstractIntegrationTest {
 
         List<String> imageUrls = suggest("  Mr. Potato & sons ");
 
-        assertThat(WEB.requests()).containsExactly("/search?categories=images&format=json&q=Mr.%20Potato%20%26%20sons");
+        assertThat(WEB.requests())
+                .containsExactly("/search?categories=images&format=json&safesearch=2&q=Mr.%20Potato%20%26%20sons");
         assertThat(imageUrls).hasSize(2).noneMatch(imageUrl -> imageUrl.contains("png"));
         BufferedImage wide = ImageIO.read(new ByteArrayInputStream(fetch(imageUrls.get(0))
                 .andExpect(status().isOk())
@@ -76,6 +80,19 @@ class PictureSuggestionIntegrationTest extends AbstractIntegrationTest {
                 .mapToObj(number -> "https://a.example/" + number + ".png")
                 .toArray(String[]::new));
         assertThat(suggest("Brick")).hasSize(60).doesNotHaveDuplicates();
+    }
+
+    @Test
+    void theAdminDecidesWhetherExplicitPicturesMayBeSuggested() throws Exception {
+        nsfwPicturesAllowed(true).andExpect(jsonPath("$.nsfwPicturesAllowed").value(true));
+        suggest("Brick");
+        nsfwPicturesAllowed(false).andExpect(jsonPath("$.nsfwPicturesAllowed").value(false));
+        suggest("Brick");
+
+        assertThat(WEB.requests())
+                .containsExactly(
+                        "/search?categories=images&format=json&safesearch=0&q=Brick",
+                        "/search?categories=images&format=json&safesearch=2&q=Brick");
     }
 
     @Test
@@ -150,6 +167,15 @@ class PictureSuggestionIntegrationTest extends AbstractIntegrationTest {
                         .getResponse()
                         .getContentAsString(),
                 "$[*].imageUrl");
+    }
+
+    private ResultActions nsfwPicturesAllowed(boolean allowed) throws Exception {
+        return mockMvc.perform(put("/api/admin/settings/gacha")
+                        .cookie(admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pullPrice\": 100, \"maxWaitingCreations\": 10, \"prestigeBonusPercent\": 1,"
+                                + " \"maxBonusPrestiges\": 200, \"nsfwPicturesAllowed\": " + allowed + "}"))
+                .andExpect(status().isOk());
     }
 
     private ResultActions fetch(String imageUrl) throws Exception {

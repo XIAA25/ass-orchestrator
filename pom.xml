@@ -29,6 +29,7 @@
         <module>asso-achievements</module>
         <module>asso-gacha</module>
         <module>asso-discord</module>
+        <module>asso-picturesearch</module>
         <module>asso-application</module>
     </modules>
 
@@ -98,6 +99,11 @@
             <dependency>
                 <groupId>com.ass</groupId>
                 <artifactId>asso-discord</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.ass</groupId>
+                <artifactId>asso-picturesearch</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

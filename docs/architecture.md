@@ -1,6 +1,6 @@
 # Backend Architecture — ass-orchestrator
 
-> Recorded: 2026-12-21 · Status: implemented so far: `asso-core`, `asso-repository`, `asso-security`, `asso-rest`, `asso-application`, `asso-queue` (activities, the fair queue, pause, courtesy cooldown, admin queue actions, sessions and the board read by the dashboard, behind `QueueFacade`), `asso-discord`, `asso-dinner` (the dinner poll and its restaurants, behind `DinnerFacade`), `asso-achievements` (the rules the admin writes, unlocking and paying them, prestiging, and the player's own page, behind `AchievementFacade`), and `asso-gacha` (the rarities and the items, pulling, the players' collections, creating items from waiting creations, what the admin gives players, and what players see of each other's items, behind `GachaFacade`). Core services so far: users, branding (`BrandingService`, the `branding` table), images (`ImageService`, the `image` table, ADR-004; `/api/images` serves only the logo, an item's image has its own address that checks who asks), the currency (`CurrencyService`, the `currency_transaction` table), the rules every leaderboard shares (`LeaderboardRanker`; each feature module brings its own numbers) and the meta-game switch (`MetaGameService`). The admin's backup is a port too (`DatabaseExporter`), implemented in `asso-repository` by running `pg_dump`, which the Docker image installs: its version must not be older than the database's. The other feature modules are added with their step. Decisions: [ADR-002](./decisions/ADR-002-modular-orchestrator.md), [ADR-003](./decisions/ADR-003-postgresql.md), [ADR-004](./decisions/ADR-004-images-in-database.md), [ADR-005](./decisions/ADR-005-reference-conventions.md)
+> Recorded: 2026-12-21 · Status: implemented so far: `asso-core`, `asso-repository`, `asso-security`, `asso-rest`, `asso-application`, `asso-queue` (activities, the fair queue, pause, courtesy cooldown, admin queue actions, sessions and the board read by the dashboard, behind `QueueFacade`), `asso-discord`, `asso-picturesearch`, `asso-dinner` (the dinner poll and its restaurants, behind `DinnerFacade`), `asso-achievements` (the rules the admin writes, unlocking and paying them, prestiging, and the player's own page, behind `AchievementFacade`), and `asso-gacha` (the rarities and the items, pulling, the players' collections, creating items from waiting creations, what the admin gives players, pictures from the web to choose from, and what players see of each other's items, behind `GachaFacade`). Core services so far: users, branding (`BrandingService`, the `branding` table), images (`ImageService`, the `image` table, ADR-004; `/api/images` serves only the logo, an item's image has its own address that checks who asks), the currency (`CurrencyService`, the `currency_transaction` table), the rules every leaderboard shares (`LeaderboardRanker`; each feature module brings its own numbers) and the meta-game switch (`MetaGameService`). The admin's backup is a port too (`DatabaseExporter`), implemented in `asso-repository` by running `pg_dump`, which the Docker image installs: its version must not be older than the database's. The other feature modules are added with their step. Decisions: [ADR-002](./decisions/ADR-002-modular-orchestrator.md), [ADR-003](./decisions/ADR-003-postgresql.md), [ADR-004](./decisions/ADR-004-images-in-database.md), [ADR-005](./decisions/ADR-005-reference-conventions.md)
 
 Update this document **in the same change** whenever module boundaries, facades, ports, data
 ownership or dependency rules change. The same applies to the diagrams.
@@ -13,9 +13,11 @@ flowchart LR
     DASH -->|HTTP API + real-time channel| ORCH[ass-orchestrator]
     ORCH --> DB[(PostgreSQL<br/>data + images)]
     ORCH -.->|optional| DISCORD[Discord API]
+    ORCH -.->|optional| SEARXNG[SearXNG] -.-> ENGINES[Search engines]
+    ORCH -.->|suggested pictures| SITES[Any website]
 ```
 
-All three boxes inside the arcade are started by `docker-compose.yml` at the workspace root.
+The dashboard, the orchestrator, the database and SearXNG are started by `docker-compose.yml` at the workspace root.
 
 ## Module view
 
@@ -33,8 +35,9 @@ flowchart TB
     D[asso-dinner]
     A[asso-achievements]
     DC[asso-discord<br/>outbound adapter: Discord bot]
+    PS[asso-picturesearch<br/>outbound adapter: SearXNG]
 
-    APP --> REST & SEC & REPO & Q & G & D & A & DC
+    APP --> REST & SEC & REPO & Q & G & D & A & DC & PS
     REST --> CORE
     SEC --> CORE
     REPO --> CORE
@@ -43,6 +46,7 @@ flowchart TB
     D --> CORE
     A --> CORE
     DC --> CORE
+    PS --> CORE
 ```
 
 An arrow means a Maven dependency. **Only `asso-application` depends on the adapter and feature
@@ -57,7 +61,7 @@ modules**, so that it can wire them together at runtime.
 | `asso-rest` | `asso-core` | `asso-repository`, `asso-security`, feature modules |
 | `asso-security` | `asso-core` | `asso-rest`, `asso-repository`, feature modules |
 | `asso-queue`, `asso-gacha`, `asso-dinner`, `asso-achievements` | `asso-core` | each other, `asso-rest`, `asso-repository` |
-| `asso-discord` | `asso-core` | any other `asso-*` module |
+| `asso-discord`, `asso-picturesearch` | `asso-core` | any other `asso-*` module |
 | `asso-application` | all modules | — |
 
 Maven enforces this: a module cannot import from a module it does not depend on. Do not "fix" a
@@ -73,6 +77,7 @@ compile error by adding a forbidden dependency.
 | `asso-security` | Spring Security filter chain, authentication token issuing and validation, auth cookies, the password encoder bean. Implements security ports declared in `asso-core` (as in the reference project). The login controller in `asso-rest` uses those ports, never this module directly. |
 | `asso-<feature>` | The feature's business logic: the facade implementation (`*FacadeImpl`), internal services, state machines, schedulers that belong to the feature (for example turn-offer timeouts in `asso-queue`). |
 | `asso-discord` | The outbound adapter for Discord: implements the `DiscordMessenger` port and turns events into direct messages. No queue rules. |
+| `asso-picturesearch` | The outbound adapter for pictures from the web: implements the `PictureSearch` port with SearXNG, and downloads what it found. The addresses come from strangers' pages, so `PublicAddressChecker` refuses any that lead into the arcade's own network, also after a redirect. No gacha rules: `PictureSuggestionService` in `asso-gacha` hands out random ids instead of addresses, and keeps the last 5,000 in memory. |
 | `asso-application` | `App` (the `@SpringBootApplication`), application configuration and profiles, `db/migration/*.sql`, `AbstractIntegrationTest` and integration tests. |
 
 ## Feature facades

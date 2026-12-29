@@ -5,6 +5,7 @@ import com.ass.domain.gacha.GachaSettings;
 import com.ass.domain.gacha.GachaSettingsOverview;
 import com.ass.domain.gacha.Gift;
 import com.ass.domain.gacha.OwnedItem;
+import com.ass.domain.gacha.PictureSuggestion;
 import com.ass.domain.gacha.PlayerCollection;
 import com.ass.domain.gacha.PlayerGacha;
 import com.ass.domain.gacha.PullOutcome;
@@ -37,6 +38,9 @@ public class GachaFacadeImpl implements GachaFacade {
 
     @Autowired
     private CollectionService collectionService;
+
+    @Autowired
+    private PictureSuggestionService pictureSuggestionService;
 
     @Override
     public List<RarityOverview> listRarities() {
@@ -111,6 +115,16 @@ public class GachaFacadeImpl implements GachaFacade {
     @Override
     public boolean isItemNameTaken(long userId, String name) {
         return pullService.isItemNameTaken(userId, name);
+    }
+
+    @Override
+    public List<PictureSuggestion> suggestPictures(String name) {
+        return pictureSuggestionService.suggestPictures(name);
+    }
+
+    @Override
+    public Image getSuggestedPicture(String id) {
+        return pictureSuggestionService.getSuggestedPicture(id);
     }
 
     @Override

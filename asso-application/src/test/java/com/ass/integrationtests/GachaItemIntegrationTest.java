@@ -145,6 +145,15 @@ class GachaItemIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void withoutAPictureSearchNothingIsSuggested() throws Exception {
+        mockMvc.perform(get("/api/gacha/picture-suggestions")
+                        .param("name", "Kirby")
+                        .cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
     void anItemIsAddedListedChangedAndDeleted() throws Exception {
         long kirby = createItem("  Kirby ", rare);
         createItem("ace", rare);

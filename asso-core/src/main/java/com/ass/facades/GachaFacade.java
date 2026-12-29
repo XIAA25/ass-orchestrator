@@ -5,6 +5,7 @@ import com.ass.domain.gacha.GachaSettings;
 import com.ass.domain.gacha.GachaSettingsOverview;
 import com.ass.domain.gacha.Gift;
 import com.ass.domain.gacha.OwnedItem;
+import com.ass.domain.gacha.PictureSuggestion;
 import com.ass.domain.gacha.PlayerCollection;
 import com.ass.domain.gacha.PlayerGacha;
 import com.ass.domain.gacha.PullOutcome;
@@ -66,6 +67,18 @@ public interface GachaFacade {
 
     /** Whether an item in any rarity has this name, ignoring capitals and spaces around it. */
     boolean isItemNameTaken(long userId, String name);
+
+    /**
+     * Pictures from the web for an item with this name, the best match first. Empty when nothing is found, or when the
+     * search doesn't work or is switched off.
+     */
+    List<PictureSuggestion> suggestPictures(String name);
+
+    /**
+     * One suggested picture, shrunk like an uploaded one. Throws
+     * {@link com.ass.exceptions.PictureSuggestionNotFoundException} when its site doesn't give it, which is normal.
+     */
+    Image getSuggestedPicture(String id);
 
     /**
      * From an admin, like the two below. It can't be taken back, and the player is told. Throws

@@ -51,7 +51,7 @@ class PictureSuggestionIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void picturesAreSuggestedInTheOrderOfTheSearchAndShrunk() throws Exception {
-        WEB.searchFinds(WEB.site("/wide.png", 200, png(1600, 400)), WEB.site("/small.png", 200, png(20, 10)));
+        WEB.searchFinds(WEB.site("/wide.png", 200, png(3200, 800)), WEB.site("/small.png", 200, png(20, 10)));
 
         List<String> imageUrls = suggest("  Mr. Potato & sons ");
 
@@ -62,8 +62,8 @@ class PictureSuggestionIntegrationTest extends AbstractIntegrationTest {
                 .andReturn()
                 .getResponse()
                 .getContentAsByteArray()));
-        assertThat(wide.getWidth()).isEqualTo(800);
-        assertThat(wide.getHeight()).isEqualTo(200);
+        assertThat(wide.getWidth()).isEqualTo(1600);
+        assertThat(wide.getHeight()).isEqualTo(400);
         fetch(imageUrls.get(1)).andExpect(status().isOk()).andExpect(content().contentType("image/png"));
     }
 

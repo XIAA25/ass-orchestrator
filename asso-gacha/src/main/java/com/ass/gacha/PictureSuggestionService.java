@@ -26,6 +26,9 @@ public class PictureSuggestionService {
     /** Ten times "Other pictures" in the dashboard, which shows six at a time. */
     static final int SUGGESTIONS_MAX = 60;
 
+    /** Twice what is stored: the player still cuts a square out of it, and can zoom in. */
+    static final int PICTURE_MAX_SIDE = 1600;
+
     /** The last 80 or so searches. An older suggestion is not found, and searching again gives new ones. */
     static final int REMEMBERED_MAX = 5000;
 
@@ -55,8 +58,7 @@ public class PictureSuggestionService {
                 .download(requireAddress(id), GachaItemService.IMAGE_MAX_BYTES)
                 .orElseThrow(() -> new PictureSuggestionNotFoundException(id));
         try {
-            byte[] small =
-                    imageShrinker.shrink(original, GachaItemService.IMAGE_MAX_BYTES, GachaItemService.IMAGE_MAX_SIDE);
+            byte[] small = imageShrinker.shrink(original, GachaItemService.IMAGE_MAX_BYTES, PICTURE_MAX_SIDE);
             return ImageBuilder.builder()
                     .contentType(ImageService.detectContentType(small))
                     .data(small)

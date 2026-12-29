@@ -45,7 +45,7 @@ public class PictureSuggestionController {
     @GetMapping("/{id}/image")
     @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
     @Operation(
-            summary = "One suggested picture, with sides of at most 800 pixels",
+            summary = "One suggested picture, with sides of at most 1600 pixels",
             description = "404 when its site doesn't give it. To use it, upload it like any other image.")
     public ResponseEntity<byte[]> getSuggestedPicture(@PathVariable String id) {
         Image image = gachaFacade.getSuggestedPicture(id);
